@@ -3,10 +3,11 @@
 All notable user-visible changes to BritWatt, the Tariff Interoperability
 (TI) integration.
 
-## Unreleased
+## 0.2.0 — 9 Dec 2026
 
 ### Changed
 
+- The README now opens with a plain-English introduction to what BritWatt does and how Tariff Interoperability works, plus a work-in-progress line noting that, until suppliers go live, BritWatt is still classed as work in progress but should work based on the test API. The README and docs were rewritten for the one-entry-per-property design below.
 - One BritWatt entry now covers a whole property instead of one fuel. Setup
   asks for the postcode, lets you correct the supply area, then asks you to
   tick the supplies the property has — gas, electricity import and/or
