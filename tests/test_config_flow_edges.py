@@ -55,11 +55,11 @@ async def _advance_to_tariff(
     assert result["step_id"] == "fuel"
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {CONF_FUEL_TYPE: FUEL_ELECTRICITY, CONF_ENERGY_FLOW: ENERGY_FLOW_IMPORT},
+        {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"},
     )
     assert result["step_id"] == "region"
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_GSP_GROUP: "_A"}
+        result["flow_id"], {CONF_GSP_GROUP: "a"}
     )
     assert result["step_id"] == "supplier"
     return await hass.config_entries.flow.async_configure(
@@ -218,14 +218,14 @@ async def test_flow_labels_are_translated(
     result = await _start(hass)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {CONF_FUEL_TYPE: FUEL_ELECTRICITY, CONF_ENERGY_FLOW: ENERGY_FLOW_IMPORT},
+        {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"},
     )
     placeholders = result["description_placeholders"]
     assert placeholders is not None
     assert placeholders["detected_region"] == "Eastern"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_GSP_GROUP: "_A"}
+        result["flow_id"], {CONF_GSP_GROUP: "a"}
     )
     placeholders = result["description_placeholders"]
     assert placeholders is not None

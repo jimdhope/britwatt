@@ -81,13 +81,13 @@ async def _advance_to_tariff(
 ) -> ConfigFlowResult:
     """Drive the flow from fuel step to the tariff form."""
     result = await hass.config_entries.flow.async_configure(
-        flow_id, {CONF_FUEL_TYPE: FUEL_ELECTRICITY, CONF_ENERGY_FLOW: ENERGY_FLOW_IMPORT}
+        flow_id, {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"}
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "region"
 
     result = await hass.config_entries.flow.async_configure(
-        flow_id, {CONF_GSP_GROUP: "_A"}
+        flow_id, {CONF_GSP_GROUP: "a"}
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "supplier"
@@ -121,7 +121,7 @@ async def test_full_flow_creates_entry(
     assert result["step_id"] == "fuel"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_FUEL_TYPE: FUEL_ELECTRICITY, CONF_ENERGY_FLOW: ENERGY_FLOW_IMPORT}
+        result["flow_id"], {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"}
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "region"
@@ -131,7 +131,7 @@ async def test_full_flow_creates_entry(
     assert placeholders["detected_gsp_group"] == "_A"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_GSP_GROUP: "_A"}
+        result["flow_id"], {CONF_GSP_GROUP: "a"}
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "supplier"
@@ -242,7 +242,7 @@ async def test_register_unreachable(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "fuel"
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_FUEL_TYPE: FUEL_ELECTRICITY, CONF_ENERGY_FLOW: ENERGY_FLOW_IMPORT}
+        result["flow_id"], {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"}
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "fuel"
@@ -252,7 +252,7 @@ async def test_register_unreachable(
     aioclient_mock.clear_requests()
     mock_register(aioclient_mock)
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_FUEL_TYPE: FUEL_ELECTRICITY, CONF_ENERGY_FLOW: ENERGY_FLOW_IMPORT}
+        result["flow_id"], {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"}
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "region"
@@ -271,7 +271,7 @@ async def test_register_has_no_active_suppliers(
         result["flow_id"], {CONF_POSTCODE: "NR1 1AA"}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_FUEL_TYPE: FUEL_ELECTRICITY, CONF_ENERGY_FLOW: ENERGY_FLOW_IMPORT}
+        result["flow_id"], {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"}
     )
 
     assert result["type"] is FlowResultType.FORM
@@ -293,10 +293,10 @@ async def test_supplier_endpoint_unreachable(
         result["flow_id"], {CONF_POSTCODE: "NR1 1AA"}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_FUEL_TYPE: FUEL_ELECTRICITY, CONF_ENERGY_FLOW: ENERGY_FLOW_IMPORT}
+        result["flow_id"], {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_GSP_GROUP: "_A"}
+        result["flow_id"], {CONF_GSP_GROUP: "a"}
     )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_MPID: MPID}
@@ -335,10 +335,10 @@ async def test_supplier_has_no_static_tariffs(
         result["flow_id"], {CONF_POSTCODE: "NR1 1AA"}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_FUEL_TYPE: FUEL_ELECTRICITY, CONF_ENERGY_FLOW: ENERGY_FLOW_IMPORT}
+        result["flow_id"], {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_GSP_GROUP: "_A"}
+        result["flow_id"], {CONF_GSP_GROUP: "a"}
     )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_MPID: MPID}
@@ -422,10 +422,10 @@ async def test_region_override_is_used(
         result["flow_id"], {CONF_POSTCODE: "NR1 1AA"}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_FUEL_TYPE: FUEL_ELECTRICITY, CONF_ENERGY_FLOW: ENERGY_FLOW_IMPORT}
+        result["flow_id"], {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_GSP_GROUP: "_B"}
+        result["flow_id"], {CONF_GSP_GROUP: "b"}
     )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_MPID: MPID}

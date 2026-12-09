@@ -1,6 +1,7 @@
 {
   "domain": "ti_tariffs",
   "name": "BritWatt",
+  "categories": ["energy"],
   "codeowners": ["@jimdhope"],
   "config_flow": true,
   "documentation": "https://github.com/jimdhope/britwatt",

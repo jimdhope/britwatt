@@ -118,10 +118,11 @@ and entity IDs are keyed to it, so renaming it would invalidate existing
 setups for no user benefit.
 
 Brand artwork is Jim's chosen final artwork (gradient UK map with lightning
-bolt), used unchanged. HACS reads `brand/icon.png` and `brand/logo.png`
-from the repository root; the same files are copied into the integration
-folder as `icon.png`/`logo.png` so a manually installed copy shows the
-same branding in Home Assistant without the HACS store.
+bolt), used unchanged. The HACS validation action checks brand assets at
+`custom_components/ti_tariffs/brand/` (`icon.png`, `logo.png`); the same
+files also sit in the repository-root `brand/` directory and as
+`icon.png`/`logo.png` in the integration folder, so a manually installed
+copy shows the same branding in Home Assistant without the HACS store.
 
 ## Quality scale stays `custom`
 

@@ -43,6 +43,7 @@ def test_manifest_branding() -> None:
     assert manifest["documentation"] == REPO_URL
     assert manifest["issue_tracker"] == f"{REPO_URL}/issues"
     assert manifest["codeowners"] == ["@jimdhope"]
+    assert manifest["categories"] == ["energy"]
     assert manifest["config_flow"] is True
 
 
@@ -70,10 +71,13 @@ def test_brand_assets_are_jims_originals() -> None:
     # The supplied files in the repository root are the source of truth.
     assert (ROOT / "britwatt-icon.png").read_bytes() == icon
     assert (ROOT / "britwatt-logo.png").read_bytes() == logo
-    # Local Home Assistant use: the same images inside the integration.
+    # Local Home Assistant use: the same images inside the integration,
+    # both at its root and in the brand/ folder the HACS action checks.
     component = ROOT / "custom_components" / "ti_tariffs"
     assert (component / "icon.png").read_bytes() == icon
     assert (component / "logo.png").read_bytes() == logo
+    assert (component / "brand" / "icon.png").read_bytes() == icon
+    assert (component / "brand" / "logo.png").read_bytes() == logo
 
 
 def test_licence_present() -> None:

@@ -229,8 +229,8 @@ async def test_reconfigure_flow_updates_entry(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_POSTCODE: "NR1 1AA"})
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_FUEL_TYPE: FUEL_GAS, CONF_ENERGY_FLOW: ENERGY_FLOW_IMPORT})
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_GSP_GROUP: "_A"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_FUEL_TYPE: "gas", CONF_ENERGY_FLOW: "import"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_GSP_GROUP: "a"})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_MPID: MPID})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_TARIFF_ID: "12704_A_DD_G"})
     assert result["type"] is FlowResultType.ABORT
@@ -248,7 +248,7 @@ async def test_gas_export_rejected_in_flow(
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_POSTCODE: "NR1 1AA"})
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_FUEL_TYPE: FUEL_GAS, CONF_ENERGY_FLOW: ENERGY_FLOW_EXPORT}
+        result["flow_id"], {CONF_FUEL_TYPE: "gas", CONF_ENERGY_FLOW: "export"}
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "fuel"

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, Final
 
 import probatio
 
@@ -76,6 +76,24 @@ def _build_unique_id(postcode: str, mpid: str, tariff_id: str) -> str:
     return "|".join((postcode.replace(" ", ""), mpid, tariff_id))
 
 
+#: Selector option values double as translation keys, so they must be
+#: lowercase slugs; the TI API codes are what is stored and sent to suppliers.
+_FUEL_BY_SLUG: Final = {"electricity": FUEL_ELECTRICITY, "gas": FUEL_GAS}
+_FLOW_BY_SLUG: Final = {"import": ENERGY_FLOW_IMPORT, "export": ENERGY_FLOW_EXPORT}
+_SLUG_BY_FUEL: Final = {code: slug for slug, code in _FUEL_BY_SLUG.items()}
+_SLUG_BY_FLOW: Final = {code: slug for slug, code in _FLOW_BY_SLUG.items()}
+
+
+def _gsp_slug(gsp_group: str) -> str:
+    """Return the selector slug for a GSP group id (_A becomes a)."""
+    return gsp_group.removeprefix("_").lower()
+
+
+def _gsp_from_slug(slug: str) -> str:
+    """Return the GSP group id for a selector slug (a becomes _A)."""
+    return f"_{slug.upper()}"
+
+
 class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the config flow for a tariff entry."""
 
@@ -122,7 +140,7 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _async_region_label(self, gsp_group: str) -> str:
         """Return the translated name of a supply area."""
         labels = await self._async_selector_labels("gsp_group")
-        return labels.get(gsp_group) or region_name(gsp_group)
+        return labels.get(_gsp_slug(gsp_group)) or region_name(gsp_group)
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -169,10 +187,10 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
         """Ask which fuel and direction this tariff is for."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            fuel_type = str(user_input[CONF_FUEL_TYPE])
-            energy_flow = str(
-                user_input.get(CONF_ENERGY_FLOW, ENERGY_FLOW_IMPORT)
-            )
+            fuel_type = _FUEL_BY_SLUG[str(user_input[CONF_FUEL_TYPE])]
+            energy_flow = _FLOW_BY_SLUG[
+                str(user_input.get(CONF_ENERGY_FLOW, "import"))
+            ]
             if fuel_type == FUEL_GAS and energy_flow == ENERGY_FLOW_EXPORT:
                 errors["base"] = "gas_export_not_supported"
             else:
@@ -190,14 +208,20 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
                     else:
                         return await self.async_step_region()
 
-        default_fuel = self._fuel_type
-        default_flow = self._energy_flow
+        default_fuel = _SLUG_BY_FUEL[self._fuel_type]
+        default_flow = _SLUG_BY_FLOW[self._energy_flow]
         if self._reconfigure_entry is not None:
-            default_fuel = str(
-                self._reconfigure_entry.data.get(CONF_FUEL_TYPE, default_fuel)
+            default_fuel = _SLUG_BY_FUEL.get(
+                str(self._reconfigure_entry.data.get(CONF_FUEL_TYPE, self._fuel_type)),
+                default_fuel,
             )
-            default_flow = str(
-                self._reconfigure_entry.data.get(CONF_ENERGY_FLOW, default_flow)
+            default_flow = _SLUG_BY_FLOW.get(
+                str(
+                    self._reconfigure_entry.data.get(
+                        CONF_ENERGY_FLOW, self._energy_flow
+                    )
+                ),
+                default_flow,
             )
         return self.async_show_form(
             step_id="fuel",
@@ -205,14 +229,14 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
                 {
                     probatio.Required(CONF_FUEL_TYPE, default=default_fuel): SelectSelector(
                         SelectSelectorConfig(
-                            options=[FUEL_ELECTRICITY, FUEL_GAS],
+                            options=list(_FUEL_BY_SLUG),
                             mode=SelectSelectorMode.LIST,
                             translation_key="fuel_type",
                         )
                     ),
                     probatio.Required(CONF_ENERGY_FLOW, default=default_flow): SelectSelector(
                         SelectSelectorConfig(
-                            options=[ENERGY_FLOW_IMPORT, ENERGY_FLOW_EXPORT],
+                            options=list(_FLOW_BY_SLUG),
                             mode=SelectSelectorMode.LIST,
                             translation_key="energy_flow",
                         )
@@ -228,7 +252,7 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Confirm (or correct) the detected supply area."""
         if user_input is not None:
-            self._gsp_group = str(user_input[CONF_GSP_GROUP])
+            self._gsp_group = _gsp_from_slug(str(user_input[CONF_GSP_GROUP]))
             return await self.async_step_supplier()
 
         return self.async_show_form(
@@ -236,10 +260,10 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=probatio.Schema(
                 {
                     probatio.Required(
-                        CONF_GSP_GROUP, default=self._gsp_group
+                        CONF_GSP_GROUP, default=_gsp_slug(self._gsp_group)
                     ): SelectSelector(
                         SelectSelectorConfig(
-                            options=list(GSP_GROUP_NAMES),
+                            options=[_gsp_slug(group) for group in GSP_GROUP_NAMES],
                             mode=SelectSelectorMode.DROPDOWN,
                             translation_key="gsp_group",
                         )
@@ -308,7 +332,9 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={
                 "region": await self._async_region_label(self._gsp_group),
                 "gsp_group": self._gsp_group,
-                "fuel": fuel_labels.get(self._fuel_type, self._fuel_type),
+                "fuel": fuel_labels.get(
+                    _SLUG_BY_FUEL[self._fuel_type], _SLUG_BY_FUEL[self._fuel_type]
+                ),
             },
         )
 
@@ -365,8 +391,12 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
                 ),
                 "region": await self._async_region_label(self._gsp_group),
                 "count": str(len(self._tariffs)),
-                "fuel": fuel_labels.get(self._fuel_type, self._fuel_type),
-                "flow": flow_labels.get(self._energy_flow, self._energy_flow).lower(),
+                "fuel": fuel_labels.get(
+                    _SLUG_BY_FUEL[self._fuel_type], _SLUG_BY_FUEL[self._fuel_type]
+                ),
+                "flow": flow_labels.get(
+                    _SLUG_BY_FLOW[self._energy_flow], _SLUG_BY_FLOW[self._energy_flow]
+                ).lower(),
             },
         )
 

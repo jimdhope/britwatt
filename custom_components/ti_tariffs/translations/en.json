@@ -73,32 +73,32 @@
   "selector": {
     "fuel_type": {
       "options": {
-        "E": "Electricity",
-        "G": "Gas"
+        "electricity": "Electricity",
+        "gas": "Gas"
       }
     },
     "energy_flow": {
       "options": {
-        "I": "Import",
-        "E": "Export"
+        "import": "Import",
+        "export": "Export"
       }
     },
     "gsp_group": {
       "options": {
-        "_A": "Eastern",
-        "_B": "East Midlands",
-        "_C": "London",
-        "_D": "Merseyside and North Wales",
-        "_E": "West Midlands",
-        "_F": "North Eastern",
-        "_G": "North Western",
-        "_H": "Southern",
-        "_J": "South Eastern",
-        "_K": "South Western",
-        "_L": "South Wales",
-        "_M": "Yorkshire",
-        "_N": "South Scotland",
-        "_P": "North Scotland"
+        "a": "Eastern",
+        "b": "East Midlands",
+        "c": "London",
+        "d": "Merseyside and North Wales",
+        "e": "West Midlands",
+        "f": "North Eastern",
+        "g": "North Western",
+        "h": "Southern",
+        "j": "South Eastern",
+        "k": "South Western",
+        "l": "South Wales",
+        "m": "Yorkshire",
+        "n": "South Scotland",
+        "p": "North Scotland"
       }
     },
     "payment_method": {
