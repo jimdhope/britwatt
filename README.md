@@ -22,10 +22,9 @@ RECCo TI Supplier Register, and each supplier publishes its tariffs through
 the same standard API. There is no per-supplier integration, no account and no
 API key.
 
-> **Status.** Version 0.1.0, published as a public GitHub repository with
-> CI (tests, strict mypy, hassfest and HACS validation). Add it in HACS as a
-> custom repository (see *Installation*); it is not in the HACS default store
-> yet.
+> **Status.** Version 0.1.0, published as a public GitHub repository. Add
+> it in HACS as a custom repository (see *Installation*); it is not in the
+> HACS default store yet.
 
 ---
 
@@ -34,9 +33,9 @@ API key.
 - **RECCo TI Supplier Register** at
   `https://api.retailenergycode.co.uk/supplier-register` — the list of
   suppliers and their tariff endpoint URLs. The production register
-  currently returns the same dummy data as the test register (7 suppliers,
-  2 active: BGAS, 0005); live supplier data is expected 17-18 February
-  2027 and will be picked up with no further code change.
+  currently returns the same dummy data as the test register; live
+  supplier data is expected 17-18 February 2027 and will be picked up
+  with no further code change.
 - **The chosen supplier's TI endpoint** — tariff summaries and full tariff
   pricing.
 - **Your Home Assistant Energy Dashboard** — through the price sensors this
@@ -111,11 +110,10 @@ Dashboard; it does not read your meter itself.
 ### Not supported
 
 - Gas export tariffs (rejected during setup).
-- Multi-band/block consumption accounting. For block tariffs the cheapest
-  applicable band is used as the current price.
-- Standing-charge cost in the Energy Dashboard (a Home Assistant limitation,
-  not a data limitation).
-- Any form of meter reading, device discovery or local hardware.
+- Block-tariff consumption accounting and standing-charge cost in the
+  Energy Dashboard — see *Known limitations*.
+- Meter reading, device discovery or local hardware — see *What it
+  connects to*.
 
 ---
 
@@ -128,6 +126,22 @@ Dashboard; it does not read your meter itself.
 - No account, API key or credential of any kind.
 - Optional: an Energy Dashboard with a grid consumption and/or return-to-grid
   energy sensor.
+
+### Install with one click
+
+These buttons work for a custom repository — BritWatt does not need to be
+in the HACS default store.
+
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jimdhope&repository=britwatt&category=integration)
+Installs BritWatt from this repository in HACS (Home Assistant 2026.10).
+
+[![Open this repository in the Marketplace on your Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jimdhope&repository=britwatt&category=integration)
+Installs BritWatt from this repository in the Marketplace (Home Assistant 2026.11 and newer, where HACS was renamed Marketplace).
+
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=ti_tariffs)
+Starts the BritWatt set-up (config) flow after install.
+
+Or install manually:
 
 ### Install with HACS (custom repository)
 
@@ -194,10 +208,7 @@ Open the entry and choose **Configure** (the options flow).
 
 | Option | Default | Description |
 | --- | --- | --- |
-| **VAT rate** | `0.05` | Decimal rate applied to the supplier's ex-VAT prices (0.05 = 5%). Use `0` if VAT does not apply to you. The entry reloads when you save. |
-
-The VAT rate is applied to every price sensor and is included in the
-`price_ex_vat` attribute's counterpart (the sensor state itself is inc-VAT).
+| **VAT rate** | `0.05` | Decimal rate applied to the supplier's ex-VAT prices (0.05 = 5%). Use `0` if VAT does not apply to you. The entry reloads when you save. Sensor states are inc-VAT; the `price_ex_vat` attribute shows the ex-VAT price. |
 
 ---
 
@@ -228,14 +239,13 @@ want to include it yourself.
 
 Dynamic tariffs publish a day's half-hour windows rather than one price. The
 integration fetches the published windows and works out the current price
-locally, so it does not need to poll every 30 minutes. A timer refreshes the
+locally, so it does not need to poll every 30 minutes; a timer refreshes the
 sensors exactly when the current window ends.
 
-There is no push/webhook. When the supplier cannot be reached, the entities
-become unavailable and a repair issue is raised; they recover on the next
-successful poll. If a dynamic tariff's published windows run out before the
-supplier publishes the next day, the window sensors are unknown until the new
-data arrives.
+There is no push/webhook. Failure behaviour (entities unavailable, repair
+issues, recovery on the next poll, and unknown window sensors if published
+windows run out) is covered under *Troubleshooting* and *Known
+limitations*.
 
 The platform's separate TI sync service uses a daily register sync; that is
 not this integration. This integration reads the register only when you set up
@@ -336,35 +346,33 @@ Inputs:
 | **Current window price sensor** | The same tariff's **Current window price** sensor. |
 | **Appliance to run** | The switch to turn on when the cheapest window starts. |
 
-The blueprint fires when the cheapest window's `window_start` is reached,
-checks that the current window really is the cheapest one, and ignores
-triggers more than ten minutes into the window (so a restart mid-window does
-not rerun it). The blueprint file lives at
+The blueprint automates Example 1 above. The blueprint file lives at
 `blueprints/automation/ti_tariffs/cheapest_window_run.yaml` in this repository.
 
 ---
 
 ## Use cases
 
-- **Energy Dashboard cost** — stop maintaining a manual price. Use the Unit
-  rate sensor for grid import and the Export unit rate sensor for return to
-  grid. Both already include VAT.
+- **Energy Dashboard cost** — use the supplier price instead of a manual
+  fixed price (see *Energy Dashboard wiring*).
 - **Cheap-window routines** — dishwasher, washing machine, tumble dryer,
-  immersion heater, EV charging, heat-pump boost. Use the dynamic window
-  entities and their `window_start`/`window_end` attributes.
-- **Price-threshold routines** — notify, pre-heat, charge a battery or pause a
-  load when the price crosses a limit.
+  immersion heater, EV charging, heat-pump boost (see *Examples* and
+  *Blueprint*).
+- **Price-threshold routines** — notify, pre-heat, charge a battery or pause
+  a load when the price crosses a limit (see Example 2 under *Examples*).
 - **A second property** — add a second config entry with the other postcode.
   Each entry has its own device, tariff, sensors and VAT setting.
 - **Export / solar** — an export entry gives you the price paid for exported
-  energy, ready for the dashboard's return-to-grid price.
+  energy, ready for the dashboard's return-to-grid price (see *Energy
+  Dashboard wiring*).
 - **Standing-charge tracking** — the Standing charge sensor lets you build a
   daily/monthly cost template or dashboard that the Energy Dashboard cannot.
 - **Tariff comparison / record keeping** — the attributes (tariff ID, supplier,
   green percentage, validity dates, last modified) are useful in history,
   templates and the diagnostics download.
 - **Data export** — download diagnostics for a snapshot of the entry and the
-  parsed tariff (postcode redacted), for support or record keeping.
+  parsed tariff (postcode redacted), for support or record keeping (see
+  *Troubleshooting → Download diagnostics*).
 
 ---
 
@@ -376,11 +384,9 @@ not rerun it). The blueprint file lives at
   table keyed by postcode area, with a few outcode overrides — not the
   authoritative DNO polygon data. Boundary outcodes and some areas may be
   wrong or rejected; the config flow lets you correct the supply area.
-- **Dummy data until February 2027.** The production register currently
-  returns the same dummy data as the test register, and the sample
-  suppliers do not contain real tariffs. You can complete setup end to
-  end, but the prices are not your real bill until live supplier data
-  exists.
+- **Dummy data until February 2027.** See the dummy-data banner at the top
+  of this README: you can complete setup end to end, but the prices are
+  not your real bill until live supplier data exists.
 - **Gas has no LDZ in the dummy data.** Real gas prices vary by Local
   Distribution Zone. The dummy gas API carries `gsp_group_id` instead, so gas
   currently uses the same provisional supply-area mapping as electricity.
@@ -399,8 +405,7 @@ not rerun it). The blueprint file lives at
 - **English only.** Translations exist as the source strings; no other
   language files are shipped yet.
 - **Not in the HACS default store yet.** Add BritWatt as a custom repository
-  in HACS (see *Installation*). Brand assets ship with the repository
-  (`brand/icon.png`, `brand/logo.png`).
+  (see *Installation*).
 - **Region-wide tariffs.** A tariff with no region in the API is accepted for
   the entry's area, which is normally correct but is a data-dependent choice.
 
@@ -458,51 +463,11 @@ To remove the integration completely, delete
 
 ## Quality scale status
 
-The integration targets Home Assistant **Gold** rules. This table records the
-Gold rules and their status; the full Bronze/Silver/Gold checklist, code
-references and the reasoning behind each exemption live in
-[`docs/quality-scale.md`](docs/quality-scale.md).
-
-| Gold rule | Status |
-| --- | --- |
-| `devices` | Closed — one service device per entry, with identifiers, manufacturer, model, serial and configuration URL. |
-| `diagnostics` | Closed — diagnostics download; postcode and unique ID redacted. |
-| `discovery` | **Exempt** — there is no local device or network address to discover. The equivalent is the config flow discovering suppliers and tariffs from the register, and the spec agreed this exemption. |
-| `discovery-update-info` | **Exempt** — same reason; there is no discovered address to keep up to date. |
-| `docs-data-update` | Closed — see *How data updates*. |
-| `docs-examples` | Closed — two automation examples above, plus the cheapest-window automation blueprint with a one-click import button. |
-| `docs-known-limitations` | Closed — see *Known limitations*. |
-| `docs-supported-devices` | Closed — see *Supported devices*. |
-| `docs-supported-functions` | Closed — see *Supported functions*. |
-| `docs-troubleshooting` | Closed — see *Troubleshooting*. |
-| `docs-use-cases` | Closed — see *Use cases*. |
-| `dynamic-devices` | **Exempt** — a device is created only with its user-created config entry; no device can appear later without a reload. A new property or tariff is a new entry and a new device. |
-| `entity-category` | **Exempt** — there are no configuration or diagnostic entities; every entity is primary price data needed by the dashboard or automations. Tariff metadata is exposed as attributes, not extra entities. |
-| `entity-device-class` | Closed — monetary sensors use `monetary`; the window-end sensor uses `timestamp`. |
-| `entity-disabled-by-default` | **Exempt** — every entity is core, frequently used price/window data; there is no noisy or rarely needed entity to disable. |
-| `entity-translations` | Closed — entity names come from `strings.json` via translation keys. |
-| `exception-translations` | Closed — config-flow errors, aborts and repair issues come from `strings.json`. Coordinator update failures are developer/log text; there are no user-facing actions that raise exceptions. |
-| `icon-translations` | Closed — `icons.json` defines an icon for every entity. |
-| `reconfiguration-flow` | Closed — full reconfigure flow. |
-| `repair-issues` | Closed — withdrawn tariff, unreachable supplier and region mismatch. |
-| `stale-devices` | Closed — every device is owned by its config entry and is removed with it. There are no discovered devices that can go stale. |
-
-No Gold rule is left open. Formal hassfest grading and the `quality_scale`
-manifest value remain a core-repository step; the manifest stays `custom`
-while this is a HACS integration.
+Built to the Home Assistant Gold quality scale rules — see [`docs/quality-scale.md`](docs/quality-scale.md) for the full checklist.
 
 ---
 
-## Development
+## Contributing
 
-```sh
-python3.14 -m venv .venv
-.venv/bin/pip install -r requirements_test.txt
-.venv/bin/python -m pytest --cov=custom_components.ti_tariffs --cov-report=term-missing
-.venv/bin/python -m mypy custom_components/ti_tariffs tests
-```
-
-- `tests/fixtures/` contains real captured payloads from the dummy TI API.
-- `docs/decisions.md` records the provisional mapping, gas LDZ and other
-  design decisions.
-- `CHANGELOG.md` records user-visible changes.
+Development setup, tests and repository layout for contributors are in
+[CONTRIBUTING.md](CONTRIBUTING.md).

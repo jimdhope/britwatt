@@ -17,6 +17,12 @@ All notable user-visible changes to BritWatt, the Tariff Interoperability
   integration currently shows dummy/test tariff data and will automatically
   show real supplier tariffs when the TI endpoint goes live on
   18 February 2027, with no update needed.
+- Cleaned up the README: added My Home Assistant install and set-up buttons
+  (HACS for Home Assistant 2026.10, Marketplace for 2026.11 and newer, and a
+  config-flow start button) with the manual install steps kept underneath,
+  trimmed the Quality scale status section to a link to
+  `docs/quality-scale.md`, condensed sections that duplicated other sections,
+  and moved contributor development instructions to a new `CONTRIBUTING.md`.
 
 ### Fixed
 
