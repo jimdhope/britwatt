@@ -23,9 +23,13 @@ All notable user-visible changes to BritWatt, the Tariff Interoperability
   **Gas standing charge**, the dynamic-window entities likewise
   (**Electricity current window price**, **Gas next window price**,
   **Electricity cheapest window today**, **Gas current window end**, and
-  so on), and **Electricity export unit rate** for export tariffs. The
+  so on), and **Electricity export unit rate** and
+  **Electricity export standing charge** for the electricity export supply. The
   suggested entity ids for new entries include the fuel too. Device names
-  no longer carry a fuel suffix: there is one device per property entry.
+  no longer carry a fuel suffix: there is one device per property entry. The
+  device's manufacturer is the deduplicated supplier name(s), its model is the
+  deduplicated tariff name(s), and its serial number is the deduplicated
+  tariff ID(s).
 - Existing entries pick up the new entity names automatically on upgrade
   (entity names come from translations). Unique ids now include the fuel
   and flow (for example `electricity_import` or `gas_import`), so entities
@@ -47,8 +51,9 @@ All notable user-visible changes to BritWatt, the Tariff Interoperability
   single-supply entry can gain further supplies the same way. The entry
   title is rebuilt from the new supply set, polling follows the remaining
   mix (hourly when any remaining supply is dynamic, otherwise six-hourly),
-  entities for removed supplies are removed, and entities for kept or
-  changed supplies keep their entity ids.
+  entities for removed supplies are removed (including a changed supply's
+  dynamic-window entities if it is no longer dynamic), and entities for kept
+  or changed supplies keep their entity ids.
 
 ### Fixed
 

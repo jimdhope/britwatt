@@ -6,7 +6,13 @@
 
 > **Currently showing dummy data:** BritWatt currently shows dummy/test tariff data. When the TI endpoint goes live on **18 February 2027**, it will automatically show real supplier tariffs — no update needed.
 
-**Tariff Interoperability (TI) for Home Assistant.**
+BritWatt gets every UK energy supplier's unit rates and standing charges into your Home Assistant Energy Dashboard, so your energy costs are always based on your real tariff instead of a price you typed in by hand.
+
+It works through Tariff Interoperability, a new standard that means every UK supplier publishes their tariffs in the same format, from one public list. BritWatt reads that list, finds your supplier and tariff, and keeps your prices up to date automatically — including half-hourly prices if you're on a dynamic tariff like Octopus Agile, and what you're paid for electricity you send back to the grid.
+
+Set it up once with your postcode, pick your gas and electricity tariffs, and the Energy Dashboard does the rest.
+
+> **Work in progress:** Until suppliers go live, BritWatt is still classed as a work in progress, but it should work based on the test API.
 
 [![CI](https://github.com/jimdhope/britwatt/actions/workflows/ci.yml/badge.svg)](https://github.com/jimdhope/britwatt/actions/workflows/ci.yml)
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
@@ -22,7 +28,7 @@ RECCo TI Supplier Register, and each supplier publishes its tariffs through
 the same standard API. There is no per-supplier integration, no account and no
 API key.
 
-> **Status.** Version 0.1.0, published as a public GitHub repository. Add
+> **Status.** Version 0.1.1, published as a public GitHub repository; the one-entry-per-property redesign described below is unreleased. Add
 > it in HACS as a custom repository (see *Installation*); it is not in the
 > HACS default store yet.
 
@@ -48,27 +54,23 @@ to a meter, a hub, a bridge or any hardware in your home.
 
 ## Supported functions
 
-Each config entry creates **one device** (one tariff) and the entities below.
-Prices come from the supplier in **ex-VAT** form and the integration applies
-VAT (5% by default) before exposing them.
+Each entry is one property (one postcode) and creates **one device**. An entry can hold up to three supplies — gas, electricity import and electricity export — and creates the entities for each supply it holds. Every entity name carries its fuel, so gas and electricity are easy to tell apart.
 
-| Entity | Unit | Entries | What it is |
+Prices come from the supplier in **ex-VAT** form and the integration applies VAT (5% by default) before exposing them.
+
+| Entity | Unit | Supplies | What it is |
 | --- | --- | --- | --- |
-| **Unit rate** | `GBP/kWh` | import | Current import price including VAT. Use this as the Energy Dashboard grid price entity. |
-| **Export unit rate** | `GBP/kWh` | export | Current export price including VAT. Use this as the Energy Dashboard return-to-grid price entity. |
-| **Standing charge** | `GBP/day` | import and export | Daily standing charge including VAT. The Energy Dashboard does not use it; it is for templates, automations and your own dashboards. |
-| **Current window price** | `GBP/kWh` | dynamic only | The price of the half-hour window that is active now. |
-| **Next window price** | `GBP/kWh` | dynamic only | The price of the next published half-hour window. |
-| **Cheapest window today** | `GBP/kWh` | dynamic only | The lowest priced window published for today (local date). |
-| **Current window end** | timestamp | dynamic only | When the current window ends, so an automation can stop or start equipment precisely. |
+| **Electricity unit rate** / **Gas unit rate** | `GBP/kWh` | electricity import / gas | Current import price including VAT. Use this as the Energy Dashboard grid price entity. |
+| **Electricity export unit rate** | `GBP/kWh` | electricity export | Current export price including VAT. Use this as the Energy Dashboard return-to-grid price entity. |
+| **Electricity standing charge** / **Gas standing charge** / **Electricity export standing charge** | `GBP/day` | all supplies, each with its own standing-charge entity | Daily standing charge including VAT. The Energy Dashboard does not use it; it is for templates, automations and your own dashboards. |
+| **Electricity current window price** / **Gas current window price** (and **Electricity export current window price** for an export supply) | `GBP/kWh` | dynamic only | The price of the half-hour window that is active now. |
+| **Electricity next window price** / **Gas next window price** (and **Electricity export next window price**) | `GBP/kWh` | dynamic only | The price of the next published half-hour window. |
+| **Electricity cheapest window today** / **Gas cheapest window today** (and **Electricity export cheapest window today**) | `GBP/kWh` | dynamic only | The lowest priced window published for today (local date). |
+| **Electricity current window end** / **Gas current window end** (and **Electricity export current window end**) | timestamp | dynamic only | When the current window ends, so an automation can stop or start equipment precisely. |
 
-An entry is either an **import** entry (entities: Unit rate, Standing charge,
-plus the dynamic four) or an **export** entry (entities: Export unit rate,
-Standing charge, plus the dynamic four). The unit-rate entity changes its name
-and unique ID based on the direction.
+For example, a property with gas and electricity import on static tariffs gets four entities: **Electricity unit rate**, **Electricity standing charge**, **Gas unit rate** and **Gas standing charge**. Gas and electricity can come from different suppliers, and even from tariffs with the same name — the fuel-labelled names (and the underlying unique IDs) keep them distinct.
 
-Rate sensors update at static time-of-use boundaries and at dynamic window
-boundaries even between polls, so a 30-minute window changes on time.
+Rate sensors update at static time-of-use boundaries and at dynamic window boundaries even between polls, so a 30-minute window changes on time.
 
 ### Entity attributes
 
@@ -82,7 +84,7 @@ available to templates and automations without extra entities:
 showing: `price_ex_vat`, `rate_window`, `rate_days`, `rate_type_of_use`,
 `window_start` and `window_end` where the supplier publishes them.
 
-The **Cheapest window today** sensor also has a `day` attribute. Use
+The **Electricity cheapest window today** sensor (or **Gas cheapest window today**, or **Electricity export cheapest window today**) also has a `day` attribute. Use
 `window_start` on that sensor for "run at the cheapest time" automations.
 
 ### Actions, conditions and triggers
@@ -109,7 +111,7 @@ Dashboard; it does not read your meter itself.
 
 ### Not supported
 
-- Gas export tariffs (rejected during setup).
+- Gas export — it does not exist, so it is never offered as a supply.
 - Block-tariff consumption accounting and standing-charge cost in the
   Energy Dashboard — see *Known limitations*.
 - Meter reading, device discovery or local hardware — see *What it
@@ -170,35 +172,31 @@ Alternatively, copy the files yourself:
 
 ### Setup steps
 
-1. **Postcode** — enter the postcode of the property (for example
-   `SW1A 1AA`). Spaces and letter case do not matter.
-2. **Fuel and direction** — choose Electricity or Gas, and Import (buying) or
-   Export (selling). Gas + Export is rejected.
-3. **Supply area** — the postcode lookup proposes a supply area. Check it and
-   correct it if needed (see *Known limitations* — the lookup is provisional).
-4. **Supplier** — pick the supplier named on your bill from the active
-   register list.
-5. **Tariff** — pick the tariff named on your bill. Static and dynamic tariffs
-   are both listed; payment method and tariff type are shown because TI tariff
-   names are not unique.
-6. The entry is created. One device with the entities above appears.
+There is one setup per property (postcode). You tick the supplies the property has, then pick a supplier and tariff for each ticked supply:
 
-Repeat **Add integration** for another property, another fuel, or an export
-tariff. Exact duplicates (same postcode + supplier + tariff) are blocked.
+1. **Postcode** — enter the postcode of the property (for example `SW1A 1AA`). Spaces and letter case do not matter.
+2. **Supply area** — the postcode lookup proposes a supply area. Check it and correct it if needed (see *Known limitations* — the lookup is provisional).
+3. **Supplies** — tick the supplies this property has: **Gas**, **Electricity import** and/or **Electricity export**. At least one must be ticked. Gas export is not offered because it does not exist.
+4. **Supplier and tariff, per supply** — for each ticked supply in turn, pick the supplier named on your bill, then the tariff named on your bill. Gas and electricity may come from different suppliers. Static and dynamic tariffs are both listed; payment method and tariff type are shown because TI tariff names are not unique.
+5. The entry is created: one device for the property, with the fuel-labelled entities for each supply. The entry (and device) is named for the postcode and supplier, for example `YO16 4RS — Sample Supplier`.
+
+To set up another property, add another entry with that postcode. You do **not** need a separate entry for gas, electricity import or electricity export — add or remove supplies on the existing property entry with **Reconfigure** (see *Reconfigure and removal*). A second entry for a postcode that already has one is blocked.
 
 ### Setup fields (installation parameters)
 
 | Field | Required | Description |
 | --- | --- | --- |
 | **Postcode** | yes | UK postcode of the property. Used only to choose a supply area; it stays in Home Assistant and is not sent to the API. |
-| **Fuel** | yes | Electricity (`E`) or Gas (`G`). |
-| **Direction** | yes | Import (`I`) for energy you buy, Export (`E`) for energy you sell. Gas export is not supported. |
 | **Supply area** | yes | One of the 14 GSP distribution groups (`_A`–`_P`). Pre-filled from the postcode; change it if the lookup is wrong. |
-| **Supplier** | yes | Active supplier from the RECCo TI register (MPID and legal name). |
-| **Tariff** | yes | A tariff published by that supplier for the fuel, direction and area. The choice is keyed by tariff ID, not name. |
+| **Supplies** | yes, at least one | The supplies this property has, ticked from **Gas**, **Electricity import** and **Electricity export**. |
+| **Supplier** (for each ticked supply) | yes | Active supplier from the RECCo TI register (MPID and legal name) for that supply. Suppliers may differ per supply. |
+| **Tariff** (for each ticked supply) | yes | A tariff published by that supplier for that supply (fuel and direction) and area. The choice is keyed by tariff ID, not name. |
 
-All of these can be changed later with **Reconfigure**; you do not need to
-remove the entry.
+All of these can be changed later with **Reconfigure**; you do not need to remove the entry.
+
+### Upgrading from 0.1.x
+
+Entries created by version 0.1.x — one entry per fuel — keep working after upgrading. They are migrated automatically and stay as single-supply entries until you add supplies with **Reconfigure**. Entity names pick up their fuel labels automatically on upgrade. Because unique IDs now include the fuel and flow, entities are recreated on upgrade, so you may need to re-select the price entity in the Energy Dashboard.
 
 ---
 
@@ -215,41 +213,34 @@ Open the entry and choose **Configure** (the options flow).
 ## Energy Dashboard wiring
 
 1. Open **Settings → Dashboards → Energy**.
-2. Under **Grid consumption**, choose your import energy sensor and set its
-   price entity to the integration's **Unit rate** sensor.
-3. If you have solar/export, under **Return to grid** choose the export energy
-   sensor and set its price entity to the **Export unit rate** sensor.
+2. Under **Grid consumption**, choose your import energy sensor and set its price entity to the **Electricity unit rate** sensor (or the **Gas unit rate** sensor for a gas meter).
+3. If you have solar/export, under **Return to grid** choose the export energy sensor and set its price entity to the **Electricity export unit rate** sensor.
 4. Leave any fixed price fields empty.
 
-The dashboard uses the price entity's value at each metered interval. The
-**standing charge is not modelled by the Energy Dashboard**, so it does not
-appear in the dashboard cost figures. Use the Standing charge sensor if you
-want to include it yourself.
+The dashboard uses the price entity's value at each metered interval. The **standing charges are not modelled by the Energy Dashboard**, so they do not appear in the dashboard cost figures. Use the standing-charge sensor for that supply (**Electricity standing charge**, **Gas standing charge** or **Electricity export standing charge**) if you want to include it yourself.
+
+If you upgraded from 0.1.x, entities were recreated with new unique IDs — check that the dashboard still points at the right price entity (see *Upgrading from 0.1.x*).
 
 ---
 
 ## How data updates
 
+An entry polls every supply it holds, together, from its chosen supplier endpoints:
+
 | Data | When it is read | How often |
 | --- | --- | --- |
 | Supplier register | During setup and reconfigure | On demand only; not polled |
-| Static tariff | On entry setup, then polled | Every **6 hours** |
-| Dynamic tariff | On entry setup, then polled | Every **1 hour** |
+| Supplies on a static entry | On entry setup, then polled | Every **6 hours** |
+| Supplies on an entry with any dynamic supply | On entry setup, then polled | Every **1 hour** |
 | Current / next / cheapest window | Calculated locally from the published windows | Updated at every window boundary, and on each poll |
 
-Dynamic tariffs publish a day's half-hour windows rather than one price. The
-integration fetches the published windows and works out the current price
-locally, so it does not need to poll every 30 minutes; a timer refreshes the
-sensors exactly when the current window ends.
+In other words: hourly when any supply held by the entry is dynamic, otherwise six-hourly. The interval follows the supplies currently held, including after a reconfigure that adds, removes or changes a supply.
 
-There is no push/webhook. Failure behaviour (entities unavailable, repair
-issues, recovery on the next poll, and unknown window sensors if published
-windows run out) is covered under *Troubleshooting* and *Known
-limitations*.
+Dynamic tariffs publish a day's half-hour windows rather than one price. The integration fetches the published windows and works out the current price locally, so it does not need to poll every 30 minutes; a timer refreshes the sensors exactly when the current window ends.
 
-The platform's separate TI sync service uses a daily register sync; that is
-not this integration. This integration reads the register only when you set up
-or reconfigure an entry.
+If one supply's endpoint fails, or its tariff is withdrawn, only that supply's entities become unavailable and a repair issue names the affected supply; the other supplies in the entry stay live. The issue clears when the supply recovers. There is no push/webhook. Failure behaviour is covered under *Troubleshooting* and *Known limitations*.
+
+The platform's separate TI sync service uses a daily register sync; that is not this integration. This integration reads the register only when you set up or reconfigure an entry.
 
 ---
 
@@ -273,16 +264,16 @@ mode: single
 trigger:
   - platform: template
     value_template: >-
-      {{ state_attr('sensor.home_cheapest_window_today', 'window_start') is not none
-         and now() >= state_attr('sensor.home_cheapest_window_today', 'window_start') | as_datetime }}
+      {{ state_attr('sensor.<your_device>_electricity_cheapest_window_today', 'window_start') is not none
+         and now() >= state_attr('sensor.<your_device>_electricity_cheapest_window_today', 'window_start') | as_datetime }}
 condition:
   - condition: template
     value_template: >-
-      {{ states('sensor.home_current_window_price') | float(1)
-         <= states('sensor.home_cheapest_window_today') | float(0) }}
+      {{ states('sensor.<your_device>_electricity_current_window_price') | float(1)
+         <= states('sensor.<your_device>_electricity_cheapest_window_today') | float(0) }}
   - condition: template
     value_template: >-
-      {{ now() - (state_attr('sensor.home_cheapest_window_today', 'window_start') | as_datetime)
+      {{ now() - (state_attr('sensor.<your_device>_electricity_cheapest_window_today', 'window_start') | as_datetime)
          < timedelta(minutes=10) }}
 action:
   - service: switch.turn_on
@@ -296,7 +287,7 @@ action:
 If you would rather block a fixed appliance (for example an immersion heater)
 and only allow it inside the cheapest window, invert it: turn the switch on at
 `window_start` and off at `window_end` using the same attributes on the
-**Cheapest window today** sensor.
+**Electricity cheapest window today** sensor (or the gas or export equivalent for that supply).
 
 ### 2. Do something when the price falls below a threshold
 
@@ -309,7 +300,7 @@ description: Start charging when the import unit rate is below 20p/kWh
 mode: single
 trigger:
   - platform: numeric_state
-    entity_id: sensor.home_unit_rate
+    entity_id: sensor.<your_device>_electricity_unit_rate
     below: 0.20
     for: "00:05:00"
 action:
@@ -317,13 +308,13 @@ action:
     data:
       message: >-
         Electricity is cheap now:
-        {{ states('sensor.home_unit_rate') }} GBP/kWh.
+        {{ states('sensor.<your_device>_electricity_unit_rate') }} GBP/kWh.
   - service: switch.turn_on
     target:
       entity_id: switch.car_charger
 ```
 
-For export, use `sensor.home_export_unit_rate` and trigger `above` your
+For gas, use the **Gas unit rate** sensor instead. For export, use `sensor.<your_device>_electricity_export_unit_rate` and trigger `above` your
 chosen price instead.
 
 ### Blueprint
@@ -342,8 +333,8 @@ Inputs:
 
 | Input | What to pick |
 | --- | --- |
-| **Cheapest window today sensor** | The dynamic tariff's **Cheapest window today** sensor. |
-| **Current window price sensor** | The same tariff's **Current window price** sensor. |
+| **Cheapest window today sensor** | The **Electricity cheapest window today** sensor (or the gas or export equivalent) for the dynamic supply. |
+| **Current window price sensor** | The **Electricity current window price** sensor (or the matching gas/export equivalent) for the same dynamic supply. |
 | **Appliance to run** | The switch to turn on when the cheapest window starts. |
 
 The blueprint automates Example 1 above. The blueprint file lives at
@@ -353,61 +344,32 @@ The blueprint automates Example 1 above. The blueprint file lives at
 
 ## Use cases
 
-- **Energy Dashboard cost** — use the supplier price instead of a manual
-  fixed price (see *Energy Dashboard wiring*).
-- **Cheap-window routines** — dishwasher, washing machine, tumble dryer,
-  immersion heater, EV charging, heat-pump boost (see *Examples* and
-  *Blueprint*).
-- **Price-threshold routines** — notify, pre-heat, charge a battery or pause
-  a load when the price crosses a limit (see Example 2 under *Examples*).
-- **A second property** — add a second config entry with the other postcode.
-  Each entry has its own device, tariff, sensors and VAT setting.
-- **Export / solar** — an export entry gives you the price paid for exported
-  energy, ready for the dashboard's return-to-grid price (see *Energy
-  Dashboard wiring*).
-- **Standing-charge tracking** — the Standing charge sensor lets you build a
-  daily/monthly cost template or dashboard that the Energy Dashboard cannot.
-- **Tariff comparison / record keeping** — the attributes (tariff ID, supplier,
-  green percentage, validity dates, last modified) are useful in history,
-  templates and the diagnostics download.
-- **Data export** — download diagnostics for a snapshot of the entry and the
-  parsed tariff (postcode redacted), for support or record keeping (see
-  *Troubleshooting → Download diagnostics*).
+- **Energy Dashboard cost** — use the supplier price instead of a manual fixed price (see *Energy Dashboard wiring*).
+- **Cheap-window routines** — dishwasher, washing machine, tumble dryer, immersion heater, EV charging, heat-pump boost (see *Examples* and *Blueprint*).
+- **Price-threshold routines** — notify, pre-heat, charge a battery or pause a load when the price crosses a limit (see Example 2 under *Examples*).
+- **Gas and electricity together** — tick both supplies on the one property entry, even if they come from different suppliers; each supply keeps its own fuel-labelled sensors.
+- **A second property** — add a second entry with the other postcode. Each entry has its own device, supplies, sensors and VAT setting.
+- **Export / solar** — the electricity export supply gives you the price paid for exported energy, ready for the dashboard's return-to-grid price (see *Energy Dashboard wiring*).
+- **Standing-charge tracking** — the standing-charge sensors let you build a daily/monthly cost template or dashboard that the Energy Dashboard cannot.
+- **Tariff comparison / record keeping** — the attributes (tariff ID, supplier, green percentage, validity dates, last modified) are useful in history, templates and the diagnostics download.
+- **Data export** — download diagnostics for a snapshot of the entry and its fetched supplies (postcode redacted), for support or record keeping (see *Troubleshooting → Download diagnostics*).
 
 ---
 
 ## Known limitations
 
-- **Standing charge is not in the Energy Dashboard cost.** The dashboard
-  prices consumption only. The Standing charge sensor is separate.
-- **Postcode-to-region mapping is provisional.** It is a deliberately small
-  table keyed by postcode area, with a few outcode overrides — not the
-  authoritative DNO polygon data. Boundary outcodes and some areas may be
-  wrong or rejected; the config flow lets you correct the supply area.
-- **Dummy data until February 2027.** See the dummy-data banner at the top
-  of this README: you can complete setup end to end, but the prices are
-  not your real bill until live supplier data exists.
-- **Gas has no LDZ in the dummy data.** Real gas prices vary by Local
-  Distribution Zone. The dummy gas API carries `gsp_group_id` instead, so gas
-  currently uses the same provisional supply-area mapping as electricity.
-  Treat gas region mapping as provisional until real data clarifies the LDZ.
-- **Dynamic windows come from the day's published data.** At the end of the
-  published windows the dynamic sensors are unknown until the supplier
-  publishes the next day. There is no forecasting.
-- **Block tariffs are simplified.** The cheapest applicable band is used as
-  the current price; the integration does not track consumption across bands.
-- **Prices are prices, not costs.** There are no cumulative cost sensors and no
-  standing-charge accrual. Use the Energy Dashboard or your own templates.
-- **Prepayment is a payment method, not a price shape.** Prepayment tariffs are
-  listed and labelled, but there are no prepayment-specific features.
-- **One tariff per entry.** Changing supplier or tariff uses Reconfigure; it
-  does not automatically follow a supplier's best tariff.
-- **English only.** Translations exist as the source strings; no other
-  language files are shipped yet.
-- **Not in the HACS default store yet.** Add BritWatt as a custom repository
-  (see *Installation*).
-- **Region-wide tariffs.** A tariff with no region in the API is accepted for
-  the entry's area, which is normally correct but is a data-dependent choice.
+- **Standing charges are not in the Energy Dashboard cost.** The dashboard prices consumption only. The standing-charge sensors are separate.
+- **Postcode-to-region mapping is provisional.** It is a deliberately small table keyed by postcode area, with a few outcode overrides — not the authoritative DNO polygon data. Boundary outcodes and some areas may be wrong or rejected; the config flow lets you correct the supply area.
+- **Dummy data until February 2027.** See the dummy-data banner at the top of this README: you can complete setup end to end, but the prices are not your real bill until live supplier data exists.
+- **Gas has no LDZ in the dummy data.** Real gas prices vary by Local Distribution Zone. The dummy gas API carries `gsp_group_id` instead, so gas currently uses the same provisional supply-area mapping as electricity. Treat gas region mapping as provisional until real data clarifies the LDZ.
+- **Dynamic windows come from the day's published data.** At the end of the published windows the dynamic sensors are unknown until the supplier publishes the next day. There is no forecasting.
+- **Block tariffs are simplified.** The cheapest applicable band is used as the current price; the integration does not track consumption across bands.
+- **Prices are prices, not costs.** There are no cumulative cost sensors and no standing-charge accrual. Use the Energy Dashboard or your own templates.
+- **Prepayment is a payment method, not a price shape.** Prepayment tariffs are listed and labelled, but there are no prepayment-specific features.
+- **One supplier and tariff per supply.** Each ticked supply has its own supplier and tariff; changing any of them uses Reconfigure. It does not automatically follow a supplier's best tariff.
+- **English only.** Translations exist as the source strings; no other language files are shipped yet.
+- **Not in the HACS default store yet.** Add BritWatt as a custom repository (see *Installation*).
+- **Region-wide tariffs.** A tariff with no region in the API is accepted for the entry's area, which is normally correct but is a data-dependent choice.
 
 ---
 
@@ -418,24 +380,21 @@ The blueprint automates Example 1 above. The blueprint file lives at
 | **"That does not look like a UK postcode"** | Use a normal UK postcode, for example `SW1A 1AA`. Spaces and case are ignored; very short or non-UK formats are rejected. |
 | **"That postcode is not covered … yet"** | The provisional area table has no match (for example Northern Ireland, which is deliberately unsupported because it has no GSP group). Check the postcode; if it is valid, the mapping needs extending (see Known limitations). |
 | **"The TI supplier register returned no active suppliers"** | The supplier register is unreachable or has changed. Check internet access and try again; this is not an authentication problem. |
-| **"That supplier publishes no matching tariffs …"** | Check the fuel and direction. Not every supplier sells gas, export or a tariff in every area. Compare with the tariff name on your bill. |
-| **Supplier endpoint down / "Could not reach the supplier"** | The supplier's TI endpoint is unavailable. Entities become unavailable and a **Supplier endpoint unreachable** repair issue appears; they recover on the next poll. Check Home Assistant's internet access, then wait or reconfigure. |
-| **Tariff withdrawn** | The supplier stopped publishing the tariff. A **Tariff no longer published** repair issue appears. Open the entry → **Reconfigure** and choose a current tariff. |
-| **Region mismatch** | The tariff is published for a different supply area than the entry. A **Tariff region mismatch** repair issue appears. Reconfigure and correct the supply area or pick a tariff for your area. |
+| **"Tick at least one supply"** | Tick at least one of gas, electricity import or electricity export. In reconfigure, unticking every supply is rejected. |
+| **"That supplier publishes no matching tariffs …"** | Check the supply being picked (gas, electricity import or electricity export). Not every supplier sells every supply in every area. Compare with the tariff name on your bill. |
+| **Supplier endpoint down / "Could not reach the supplier"** | That supply's supplier endpoint is unavailable. Only that supply's entities become unavailable and a **Supplier endpoint unreachable** repair issue naming the supply appears; the entry's other supplies stay live. They recover on the next poll. Check Home Assistant's internet access, then wait or reconfigure. |
+| **Tariff withdrawn** | The supplier stopped publishing that supply's tariff. A **Tariff no longer published** repair issue naming the supply appears. Open the entry → **Reconfigure** and choose a current tariff for that supply. |
+| **Region mismatch** | That supply's tariff is published for a different supply area than the entry. A **Tariff region mismatch** repair issue naming the supply appears. Reconfigure and correct the supply area or pick a tariff for your area. |
 | **Sensors show unknown** | For dynamic tariffs, the published windows may have run out; wait for the next day's data. For any tariff, the supplier may have returned no rate matching now. Check the entry attributes and the Home Assistant log, then reload the entry. |
-| **Sensors unavailable after a restart** | The first fetch failed. Check the log for the connection or HTTP error; the entry retries on its poll interval. |
-| **The price does not match my bill** | The sensor is inc-VAT (check the options VAT rate), excludes the standing charge, and uses the tariff you selected. Check the tariff ID in the attributes, the supply area and whether the bill is for a different payment method or time window. |
-| **Duplicate entry blocked** | The same postcode + supplier + tariff is already set up. Use the existing entry's **Reconfigure** instead. |
+| **Sensors unavailable after a restart** | The first fetch failed. Check the log for the connection or HTTP error; the entry retries on its poll interval. A failed supply does not take down the entry's other supplies. |
+| **The price does not match my bill** | The sensor is inc-VAT (check the options VAT rate), excludes the standing charge, and uses the tariff you selected for that supply. Check the tariff ID in the attributes, the supply area and whether the bill is for a different payment method or time window. |
+| **Duplicate entry blocked** | This postcode already has a BritWatt entry (one entry per property). Use the existing entry's **Reconfigure** to add, remove or change supplies instead of adding a second entry for the same postcode. |
 | **Rate limited** | The supplier asked the integration to slow down. Wait for the next scheduled poll; repeated rate limiting is a supplier-side issue. |
 | **"Unexpected response from the supplier"** | The supplier returned a payload the integration could not parse. Reload the entry; if it persists, download diagnostics and open an issue. |
 
 ### Download diagnostics
 
-Open the entry → **Download diagnostics**. The download contains the entry
-data (with the **postcode and unique ID redacted**), the options, coordinator
-status and the parsed tariff. It is safe to attach to a support issue; review
-it before sharing anyway. The postcode is never sent to the TI APIs — only the
-derived supply area, fuel and direction are.
+Open the entry → **Download diagnostics**. The download contains the entry data (with the **postcode, unique ID and supplier URLs redacted**, and the postcode scrubbed from the entry title), the options, coordinator status and the fetched tariff for each supply. It is safe to attach to a support issue; review it before sharing anyway. The postcode is never sent to the TI APIs — only the derived supply area, and each supply's fuel and direction, are.
 
 ---
 
@@ -443,18 +402,23 @@ derived supply area, fuel and direction are.
 
 ### Reconfigure an entry
 
-Open the entry → **Reconfigure**. Walk the same postcode → fuel → area →
-supplier → tariff steps with the current values prefilled. Saving reloads the
-entry and keeps its identity; use this when you move house, change tariff, or
-need to correct the supply area. You cannot reconfigure an entry into an exact
-duplicate of another entry.
+Open the entry → **Reconfigure**. Reconfigure works supply by supply, without removing and re-adding the entry:
+
+1. **Postcode and supply area** — with the current values prefilled. Saving reloads the entry and keeps its identity; use this when you move house or need to correct the supply area.
+2. **Supplies** — tick a supply the entry does not have to add it, and untick a supply to remove it. Unticking every supply is rejected (at least one must stay ticked).
+3. **Change supplies** — tick any kept supply you want to change supplier or tariff for, and you will re-pick them next. Kept supplies you do not tick here keep their stored supplier and tariff; newly added supplies are picked next too.
+4. **Supplier and tariff** — for each new or changed supply, in turn.
+
+The entry title is rebuilt from the new supply set, polling follows the remaining mix (hourly when any remaining supply is dynamic, otherwise six-hourly), entities for removed supplies are removed, and entities for kept or changed supplies keep their entity ids. Repair issues for removed or changed supplies are cleared, so a changed supply only raises a fresh issue if the new tariff still has a problem.
+
+This works for entries created by 0.1.x as well: a migrated single-supply entry can gain further supplies the same way. You cannot reconfigure an entry into a duplicate of another property's entry.
 
 ### Remove an entry
 
 1. **Settings → Devices & services**.
 2. Open **BritWatt**.
 3. Open the entry's menu → **Delete**.
-4. Confirm. The device and all of its entities are removed.
+4. Confirm. The property device and all of its entities are removed.
 
 To remove the integration completely, delete
 `<config>/custom_components/ti_tariffs/` and restart Home Assistant.
