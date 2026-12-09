@@ -5,11 +5,7 @@ from __future__ import annotations
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import (
-    CONF_SUPPLIER_NAME,
-    CONF_SUPPLIER_URL,
-    DOMAIN,
-)
+from .const import DOMAIN
 from .coordinator import TiTariffCoordinator
 
 
@@ -22,13 +18,14 @@ class TiTariffEntity(CoordinatorEntity[TiTariffCoordinator]):
         """Initialise the entity and its device."""
         super().__init__(coordinator)
         entry = coordinator.config_entry
-        supplier_name = str(entry.data[CONF_SUPPLIER_NAME])
+        # One device per property entry. The device is named for the tariff
+        # the coordinator polls; entity names carry the fuel.
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
-            name=f"{supplier_name} {coordinator.data.name}",
-            manufacturer=supplier_name,
+            name=f"{coordinator.supplier_name} {coordinator.data.name}",
+            manufacturer=coordinator.supplier_name,
             model=coordinator.data.name,
             serial_number=coordinator.data.tariff_id,
             entry_type=DeviceEntryType.SERVICE,
-            configuration_url=str(entry.data[CONF_SUPPLIER_URL]),
+            configuration_url=coordinator.supplier_url,
         )

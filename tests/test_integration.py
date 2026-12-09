@@ -18,6 +18,7 @@ from custom_components.ti_tariffs.const import (
     CONF_GSP_GROUP,
     CONF_MPID,
     CONF_POSTCODE,
+    CONF_SUPPLIES,
     CONF_SUPPLIER_NAME,
     CONF_SUPPLIER_URL,
     CONF_TARIFF_ID,
@@ -31,6 +32,7 @@ from custom_components.ti_tariffs.const import (
     FUEL_GAS,
     TARIFF_TYPE_DYNAMIC,
     TARIFF_TYPE_STATIC,
+    build_supply,
 )
 from tests.helpers import (
     MPID,
@@ -83,7 +85,7 @@ async def test_standing_charge_sensor(
 ) -> None:
     """Standing charge is exposed as its own sensor with VAT."""
     await _setup(hass, aioclient_mock, tariff_id="12750_A_DD_E", fixture="tariff_single.json")
-    state = hass.states.get("sensor.sample_supplier_bgas_longer_fix_may28_v2_standing_charge")
+    state = hass.states.get("sensor.sample_supplier_bgas_longer_fix_may28_v2_electricity_standing_charge")
     assert state is not None
     # 0.51632 * 1.05 = 0.542136 -> quantized 0.54214
     assert float(state.state) == pytest.approx(0.54214, abs=0.00001)
@@ -104,7 +106,7 @@ async def test_export_tariff_creates_export_unit_rate(
         energy_flow=ENERGY_FLOW_EXPORT,
     )
     # export sensor uses export translation key/unique id
-    state = hass.states.get("sensor.sample_supplier_bgas_export_tariff_dummy_export_unit_rate")
+    state = hass.states.get("sensor.sample_supplier_bgas_export_tariff_dummy_electricity_export_unit_rate")
     assert state is not None
     assert float(state.state) == pytest.approx(0.1575, abs=0.00001)  # 0.15 * 1.05
     assert state.attributes["energy_flow"] == "E"
@@ -122,11 +124,11 @@ async def test_gas_tariff_sensor(
         fixture="tariff_gas.json",
         fuel_type=FUEL_GAS,
     )
-    rate = hass.states.get("sensor.sample_supplier_bgas_ev_power_jun27_v1_unit_rate")
+    rate = hass.states.get("sensor.sample_supplier_bgas_ev_power_jun27_v1_gas_unit_rate")
     assert rate is not None
     assert float(rate.state) == pytest.approx(0.0699195, abs=0.00001)  # 0.06659*1.05
     assert rate.attributes["fuel_type"] == "gas"
-    standing = hass.states.get("sensor.sample_supplier_bgas_ev_power_jun27_v1_standing_charge")
+    standing = hass.states.get("sensor.sample_supplier_bgas_ev_power_jun27_v1_gas_standing_charge")
     assert standing is not None
     assert float(standing.state) == pytest.approx(0.2581005, abs=0.0001)
 
@@ -147,30 +149,30 @@ async def test_dynamic_tariff_sensors(
         tariff_type=TARIFF_TYPE_DYNAMIC,
     )
 
-    unit = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_unit_rate")
+    unit = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_electricity_unit_rate")
     assert unit is not None
     # 01:00-01:30 price 0.65142 * 1.05 = 0.683991
     assert float(unit.state) == pytest.approx(0.68399, abs=0.0001)
     assert unit.attributes["tariff_type"] == "dynamic"
     assert unit.attributes["window_end"] == "2026-07-31T01:30:00+00:00"
 
-    nxt = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_next_window_price")
+    nxt = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_electricity_next_window_price")
     assert nxt is not None
     # next is 01:30-02:00 0.36236
     assert float(nxt.state) == pytest.approx(0.38048, abs=0.0001)
     assert nxt.attributes["window_start"] == "2026-07-31T01:30:00+00:00"
 
-    cheapest = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_cheapest_window_today")
+    cheapest = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_electricity_cheapest_window_today")
     assert cheapest is not None
     # cheapest is -0.04720 at 06:00
     assert float(cheapest.state) == pytest.approx(-0.04956, abs=0.0001)
     assert cheapest.attributes["window_start"] == "2026-07-31T06:00:00+00:00"
 
-    current = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_current_window_price")
+    current = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_electricity_current_window_price")
     assert current is not None
     assert float(current.state) == pytest.approx(0.68399, abs=0.0001)
 
-    end = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_current_window_end")
+    end = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_electricity_current_window_end")
     assert end is not None
     assert end.state.startswith("2026-07-31T01:30:00")
 
@@ -178,7 +180,7 @@ async def test_dynamic_tariff_sensors(
     freezer.move_to(datetime(2026, 7, 31, 1, 30, 1, tzinfo=UTC))
     async_fire_time_changed(hass, datetime(2026, 7, 31, 1, 30, 1, tzinfo=UTC))
     await hass.async_block_till_done()
-    unit = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_unit_rate")
+    unit = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_electricity_unit_rate")
     assert unit is not None
     assert float(unit.state) == pytest.approx(0.38048, abs=0.0001)  # 0.36236*1.05
 
@@ -196,7 +198,7 @@ async def test_vat_options_flow(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
 
-    state = hass.states.get("sensor.sample_supplier_bgas_longer_fix_may28_v2_unit_rate")
+    state = hass.states.get("sensor.sample_supplier_bgas_longer_fix_may28_v2_electricity_unit_rate")
     assert state is not None
     # 0.24560 * 1.2 = 0.29472
     assert float(state.state) == pytest.approx(0.29472, abs=0.00001)
@@ -229,30 +231,46 @@ async def test_reconfigure_flow_updates_entry(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_POSTCODE: "NR1 1AA"})
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_FUEL_TYPE: "gas", CONF_ENERGY_FLOW: "import"})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_GSP_GROUP: "a"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_SUPPLIES: ["gas"]})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_MPID: MPID})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_TARIFF_ID: "12704_A_DD_G"})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
-    assert entry.data[CONF_TARIFF_ID] == "12704_A_DD_G"
-    assert entry.data[CONF_FUEL_TYPE] == FUEL_GAS
+    # Reconfiguring writes the supplies shape and drops the flat keys.
+    assert set(entry.data) == {CONF_POSTCODE, CONF_GSP_GROUP, CONF_SUPPLIES}
+    supply = entry.data[CONF_SUPPLIES][0]
+    assert supply[CONF_TARIFF_ID] == "12704_A_DD_G"
+    assert supply[CONF_FUEL_TYPE] == FUEL_GAS
 
 
-async def test_gas_export_rejected_in_flow(
+async def test_gas_export_is_not_offered_or_stored(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    """Gas export is not supported and shows an error."""
-    mock_register(aioclient_mock)
+    """Gas export cannot be ticked and cannot be built as a supply."""
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_POSTCODE: "NR1 1AA"})
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_FUEL_TYPE: "gas", CONF_ENERGY_FLOW: "export"}
-    )
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "fuel"
-    assert result["errors"] == {"base": "gas_export_not_supported"}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_GSP_GROUP: "a"})
+    assert result["step_id"] == "supplies"
+    data_schema = result["data_schema"]
+    assert data_schema is not None
+    selector = next(iter(data_schema.schema.values()))
+    options = set(selector.config["options"])
+    assert options == {"gas", "electricity_import", "electricity_export"}
+
+    with pytest.raises(ValueError, match="Gas export"):
+        build_supply(
+            fuel_type=FUEL_GAS,
+            energy_flow=ENERGY_FLOW_EXPORT,
+            mpid=MPID,
+            supplier_name="Sample Supplier - BGAS",
+            supplier_url=SUPPLIER_URL,
+            tariff_id="gas-export",
+            tariff_name="Gas export",
+            payment_method="direct_debit",
+            tariff_type=TARIFF_TYPE_STATIC,
+        )
 
 
 async def test_diagnostics_redacts_postcode(

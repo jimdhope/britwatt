@@ -11,7 +11,13 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import TiTariffClient
-from .const import DOMAIN
+from .const import (
+    CONF_GSP_GROUP,
+    CONF_POSTCODE,
+    CONF_SUPPLIES,
+    DOMAIN,
+    entry_supplies,
+)
 from .coordinator import TiTariffCoordinator
 
 PLATFORMS: Final = [Platform.SENSOR]
@@ -19,6 +25,29 @@ PLATFORMS: Final = [Platform.SENSOR]
 CONFIG_SCHEMA: Final = cv.config_entry_only_config_schema(DOMAIN)
 
 TiTariffsConfigEntry = ConfigEntry[TiTariffCoordinator]
+
+
+async def async_migrate_entry(
+    hass: HomeAssistant, entry: TiTariffsConfigEntry
+) -> bool:
+    """Migrate an entry to the current config-entry version.
+
+    Version 1 entries stored one supply as flat keys at entry level. They
+    become one-item supplies lists, with postcode and GSP group kept at
+    entry level. Loading also reads the flat shape, so an entry that has
+    not been migrated still sets up.
+    """
+    if entry.version == 2:
+        return True
+    if entry.version != 1:
+        return False
+    data = {
+        CONF_POSTCODE: entry.data.get(CONF_POSTCODE, ""),
+        CONF_GSP_GROUP: entry.data.get(CONF_GSP_GROUP, ""),
+        CONF_SUPPLIES: entry_supplies(entry.data),
+    }
+    hass.config_entries.async_update_entry(entry, data=data, version=2)
+    return True
 
 
 async def async_setup_entry(

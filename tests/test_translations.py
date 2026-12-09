@@ -25,6 +25,31 @@ def test_translations_en_matches_strings() -> None:
     assert _load("translations/en.json") == _load("strings.json")
 
 
+EXPECTED_SENSOR_NAMES: dict[str, str] = {
+    "unit_rate_electricity": "Electricity unit rate",
+    "unit_rate_gas": "Gas unit rate",
+    "export_unit_rate_electricity": "Electricity export unit rate",
+    "standing_charge_electricity": "Electricity standing charge",
+    "standing_charge_gas": "Gas standing charge",
+    "current_window_price_electricity": "Electricity current window price",
+    "current_window_price_gas": "Gas current window price",
+    "next_window_price_electricity": "Electricity next window price",
+    "next_window_price_gas": "Gas next window price",
+    "cheapest_window_today_electricity": "Electricity cheapest window today",
+    "cheapest_window_today_gas": "Gas cheapest window today",
+    "current_window_end_electricity": "Electricity current window end",
+    "current_window_end_gas": "Gas current window end",
+}
+
+
+def test_entity_names_carry_the_fuel() -> None:
+    """Every sensor name says which fuel it is for, in strings and en.json."""
+    for filename in ("strings.json", "translations/en.json"):
+        names = _load(filename)["entity"]["sensor"]
+        actual = {key: entry["name"] for key, entry in names.items()}
+        assert actual == EXPECTED_SENSOR_NAMES, filename
+
+
 def test_every_entity_has_a_name_and_an_icon() -> None:
     """Every sensor translation key has a name and a matching icon."""
     strings = _load("strings.json")
@@ -42,7 +67,7 @@ def test_every_config_step_has_title_description_and_fields() -> None:
     """Each form step is translated and names its fields."""
     strings = _load("strings.json")
     steps = strings["config"]["step"]
-    assert set(steps) >= {"user", "fuel", "region", "supplier", "tariff"}
+    assert set(steps) >= {"user", "region", "supplies", "supplier", "tariff"}
     for step_id, step in steps.items():
         assert step["title"], step_id
         assert step.get("description"), step_id
@@ -55,8 +80,7 @@ def test_every_selector_option_is_translated() -> None:
     strings = _load("strings.json")
     selectors = strings["selector"]
     assert set(selectors) >= {
-        "fuel_type",
-        "energy_flow",
+        "supplies",
         "gsp_group",
         "payment_method",
         "tariff_type",

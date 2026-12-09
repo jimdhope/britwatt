@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from datetime import timedelta
-from typing import Final
+from typing import Any, Final
 
 DOMAIN: Final = "ti_tariffs"
 NAME: Final = "BritWatt"
@@ -29,6 +30,13 @@ DEFAULT_VAT_RATE: Final = 0.05
 
 FUEL_ELECTRICITY: Final = "E"
 FUEL_GAS: Final = "G"
+
+#: Human-readable fuel names, keyed by TI fuel code.
+#: The lowercase form doubles as the suffix in fuel-specific entity translation keys.
+FUEL_NAMES: Final[dict[str, str]] = {
+    FUEL_ELECTRICITY: "Electricity",
+    FUEL_GAS: "Gas",
+}
 ENERGY_FLOW_IMPORT: Final = "I"
 ENERGY_FLOW_EXPORT: Final = "E"
 TARIFF_TYPE_STATIC: Final = "static"
@@ -46,6 +54,13 @@ CONF_VAT_RATE: Final = "vat_rate"
 CONF_FUEL_TYPE: Final = "fuel_type"
 CONF_ENERGY_FLOW: Final = "energy_flow"
 CONF_TARIFF_TYPE: Final = "tariff_type"
+
+#: One entry holds a list of supplies under this key. Each supply is a dict
+#: keyed by the CONF_* constants above (fuel_type, energy_flow, mpid,
+#: supplier_name, supplier_url, tariff_id, tariff_name, payment_method and
+#: tariff_type). Postcode and GSP group stay at entry level because they
+#: describe the property, not one supply.
+CONF_SUPPLIES: Final = "supplies"
 
 UNIT_GBP_PER_KWH: Final = "GBP/kWh"
 UNIT_GBP_PER_DAY: Final = "GBP/day"
@@ -72,3 +87,94 @@ GSP_GROUP_NAMES: Final[dict[str, str]] = {
 ISSUE_TARIFF_WITHDRAWN: Final = "tariff_withdrawn"
 ISSUE_SUPPLIER_UNREACHABLE: Final = "supplier_unreachable"
 ISSUE_REGION_MISMATCH: Final = "region_mismatch"
+
+
+def fuel_name(fuel_type: str) -> str:
+    """Return the display name for a TI fuel code, or the code itself if it is unknown."""
+    return FUEL_NAMES.get(fuel_type, fuel_type)
+
+
+def fuel_slug(fuel_type: str) -> str:
+    """Return the lowercase fuel slug used at the end of entity translation keys."""
+    return fuel_name(fuel_type).lower()
+
+
+def build_supply(
+    *,
+    fuel_type: str,
+    energy_flow: str,
+    mpid: str,
+    supplier_name: str,
+    supplier_url: str,
+    tariff_id: str,
+    tariff_name: str,
+    payment_method: str | None,
+    tariff_type: str,
+) -> dict[str, Any]:
+    """Return one supply dict for a config entry.
+
+    Gas export does not exist, so a gas/export combination is rejected here
+    rather than stored.
+    """
+    if fuel_type == FUEL_GAS and energy_flow == ENERGY_FLOW_EXPORT:
+        raise ValueError("Gas export supplies do not exist")
+    return {
+        CONF_FUEL_TYPE: fuel_type,
+        CONF_ENERGY_FLOW: energy_flow,
+        CONF_MPID: mpid,
+        CONF_SUPPLIER_NAME: supplier_name,
+        CONF_SUPPLIER_URL: supplier_url,
+        CONF_TARIFF_ID: tariff_id,
+        CONF_TARIFF_NAME: tariff_name,
+        CONF_PAYMENT_METHOD: payment_method,
+        CONF_TARIFF_TYPE: tariff_type,
+    }
+
+
+def _is_supported_supply(supply: Mapping[str, Any]) -> bool:
+    """Return False for supplies that cannot exist (gas export)."""
+    return not (
+        supply.get(CONF_FUEL_TYPE) == FUEL_GAS
+        and supply.get(CONF_ENERGY_FLOW) == ENERGY_FLOW_EXPORT
+    )
+
+
+def entry_supplies(data: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Return the supplies held by a config entry.
+
+    Entries store their supplies under CONF_SUPPLIES. An entry stored in the
+    flat single-supply shape (per-supply keys at entry level) is read as a
+    one-item list, so loading works whether or not its data has been
+    migrated to the supplies shape.
+    """
+    raw = data.get(CONF_SUPPLIES)
+    supplies: list[dict[str, Any]]
+    if isinstance(raw, list):
+        supplies = [dict(item) for item in raw if isinstance(item, Mapping)]
+    elif CONF_TARIFF_ID in data:
+        supplies = [
+            {
+                CONF_FUEL_TYPE: data.get(CONF_FUEL_TYPE, FUEL_ELECTRICITY),
+                CONF_ENERGY_FLOW: data.get(CONF_ENERGY_FLOW, ENERGY_FLOW_IMPORT),
+                CONF_MPID: data.get(CONF_MPID),
+                CONF_SUPPLIER_NAME: data.get(CONF_SUPPLIER_NAME),
+                CONF_SUPPLIER_URL: data.get(CONF_SUPPLIER_URL),
+                CONF_TARIFF_ID: data.get(CONF_TARIFF_ID),
+                CONF_TARIFF_NAME: data.get(CONF_TARIFF_NAME),
+                CONF_PAYMENT_METHOD: data.get(CONF_PAYMENT_METHOD),
+                CONF_TARIFF_TYPE: data.get(CONF_TARIFF_TYPE, TARIFF_TYPE_STATIC),
+            }
+        ]
+    else:
+        supplies = []
+    return [supply for supply in supplies if _is_supported_supply(supply)]
+
+
+def entry_title(postcode: str, supplies: Sequence[Mapping[str, Any]]) -> str:
+    """Return the entry title: postcode, then deduplicated supplier names."""
+    names: list[str] = []
+    for supply in supplies:
+        name = str(supply.get(CONF_SUPPLIER_NAME, ""))
+        if name and name not in names:
+            names.append(name)
+    return f"{postcode} \u2014 {', '.join(names)}"

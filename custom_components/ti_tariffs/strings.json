@@ -3,17 +3,9 @@
     "step": {
       "user": {
         "title": "Postcode",
-        "description": "Enter the postcode of the property, for example {example}. It is used to look up the supply area and the tariffs available there. It stays on your Home Assistant instance; only the derived supply area, fuel and direction are sent to the tariff APIs.",
+        "description": "Enter the postcode of the property, for example {example}. It is used to look up the supply area and the tariffs available there. It stays on your Home Assistant instance; only the derived supply area is sent to the tariff APIs.",
         "data": {
           "postcode": "Postcode"
-        }
-      },
-      "fuel": {
-        "title": "Fuel and direction",
-        "description": "Choose the fuel and whether this is an import (buying) or export (selling) tariff for {postcode}. Gas export is not supported.",
-        "data": {
-          "fuel_type": "Fuel",
-          "energy_flow": "Direction"
         }
       },
       "region": {
@@ -23,23 +15,30 @@
           "gsp_group": "Supply area"
         }
       },
+      "supplies": {
+        "title": "Supplies",
+        "description": "Tick the supplies this property has ({postcode}, {region} area). At least one must be ticked. You will pick a supplier and tariff for each ticked supply next. Gas export is not offered because it does not exist.",
+        "data": {
+          "supplies": "Supplies"
+        }
+      },
       "supplier": {
         "title": "Supplier",
-        "description": "Choose the supplier named on your {fuel} bill. The list shows every active supplier in the RECCo TI Supplier Register, so a supplier that does not sell {fuel} in the {region} area may still appear.",
+        "description": "Choose the supplier for {supply}. The list shows every active supplier in the RECCo TI Supplier Register, so a supplier that does not sell {supply} in the {region} area may still appear.",
         "data": {
           "mpid": "Supplier"
         }
       },
       "tariff": {
         "title": "Tariff",
-        "description": "{count} {flow} {fuel} tariffs are published by {supplier} for the {region} area. Pick the one on your bill. Both static and dynamic tariffs are shown when available.",
+        "description": "{count} tariffs are published by {supplier} for {supply} in the {region} area. Pick the one on your bill. Both static and dynamic tariffs are shown when available.",
         "data": {
           "tariff_id": "Tariff"
         }
       },
       "reconfigure": {
         "title": "Reconfigure tariff",
-        "description": "Update the postcode, supplier or tariff for this entry."
+        "description": "Update the postcode, supplies, supplier or tariff for this entry."
       }
     },
     "error": {
@@ -50,11 +49,11 @@
       "no_tariffs": "That supplier publishes no matching tariffs for this area/fuel/direction.",
       "tariff_not_found": "That tariff is no longer published by the supplier.",
       "not_supported": "This tariff type/fuel/direction is not supported by this integration.",
-      "gas_export_not_supported": "Gas export tariffs are not supported.",
-      "unknown": "Unexpected response from the supplier or the TI register."
+      "unknown": "Unexpected response from the supplier or the TI register.",
+      "no_supplies_selected": "Tick at least one supply."
     },
     "abort": {
-      "already_configured": "This postcode, supplier and tariff are already set up.",
+      "already_configured": "An entry for this postcode already exists. Reconfigure the existing entry to add or remove supplies.",
       "reconfigure_successful": "Tariff configuration updated.",
       "unknown": "The entry could not be found."
     }
@@ -71,16 +70,11 @@
     }
   },
   "selector": {
-    "fuel_type": {
+    "supplies": {
       "options": {
-        "electricity": "Electricity",
-        "gas": "Gas"
-      }
-    },
-    "energy_flow": {
-      "options": {
-        "import": "Import",
-        "export": "Export"
+        "gas": "Gas",
+        "electricity_import": "Electricity import",
+        "electricity_export": "Electricity export"
       }
     },
     "gsp_group": {
@@ -134,26 +128,44 @@
   },
   "entity": {
     "sensor": {
-      "unit_rate": {
-        "name": "Unit rate"
+      "unit_rate_electricity": {
+        "name": "Electricity unit rate"
       },
-      "export_unit_rate": {
-        "name": "Export unit rate"
+      "unit_rate_gas": {
+        "name": "Gas unit rate"
       },
-      "standing_charge": {
-        "name": "Standing charge"
+      "export_unit_rate_electricity": {
+        "name": "Electricity export unit rate"
       },
-      "next_window_price": {
-        "name": "Next window price"
+      "standing_charge_electricity": {
+        "name": "Electricity standing charge"
       },
-      "cheapest_window_today": {
-        "name": "Cheapest window today"
+      "standing_charge_gas": {
+        "name": "Gas standing charge"
       },
-      "current_window_end": {
-        "name": "Current window end"
+      "current_window_price_electricity": {
+        "name": "Electricity current window price"
       },
-      "current_window_price": {
-        "name": "Current window price"
+      "current_window_price_gas": {
+        "name": "Gas current window price"
+      },
+      "next_window_price_electricity": {
+        "name": "Electricity next window price"
+      },
+      "next_window_price_gas": {
+        "name": "Gas next window price"
+      },
+      "cheapest_window_today_electricity": {
+        "name": "Electricity cheapest window today"
+      },
+      "cheapest_window_today_gas": {
+        "name": "Gas cheapest window today"
+      },
+      "current_window_end_electricity": {
+        "name": "Electricity current window end"
+      },
+      "current_window_end_gas": {
+        "name": "Gas current window end"
       }
     }
   }

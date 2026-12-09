@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.helpers.issue_registry import (
     IssueSeverity,
@@ -18,6 +18,7 @@ from .const import (
     CONF_FUEL_TYPE,
     CONF_GSP_GROUP,
     CONF_MPID,
+    CONF_PAYMENT_METHOD,
     CONF_SUPPLIER_NAME,
     CONF_SUPPLIER_URL,
     CONF_TARIFF_ID,
@@ -35,6 +36,7 @@ from .const import (
     TARIFF_TYPE_STATIC,
     UPDATE_INTERVAL_DYNAMIC,
     UPDATE_INTERVAL_STATIC,
+    entry_supplies,
 )
 
 if TYPE_CHECKING:
@@ -58,12 +60,24 @@ class TiTariffCoordinator(DataUpdateCoordinator[Tariff]):
     ) -> None:
         """Initialise the coordinator for the tariff stored in the entry."""
         self.client = client
-        self.mpid: str = config_entry.data[CONF_MPID]
-        self.supplier_url: str = config_entry.data[CONF_SUPPLIER_URL]
-        self.tariff_id: str = config_entry.data[CONF_TARIFF_ID]
-        self.fuel_type: str = config_entry.data.get(CONF_FUEL_TYPE, FUEL_ELECTRICITY)
-        self.energy_flow: str = config_entry.data.get(CONF_ENERGY_FLOW, ENERGY_FLOW_IMPORT)
-        self.tariff_type: str = config_entry.data.get(CONF_TARIFF_TYPE, TARIFF_TYPE_STATIC)
+        # The coordinator polls one tariff: the entry's first supply. An
+        # entry stored in the flat single-supply shape is read as a one-item
+        # supplies list by entry_supplies().
+        self.supplies: list[dict[str, Any]] = entry_supplies(config_entry.data)
+        if not self.supplies:
+            raise ValueError(
+                f"Config entry {config_entry.entry_id} holds no supplies"
+            )
+        supply = self.supplies[0]
+        self.mpid: str = str(supply[CONF_MPID])
+        self.supplier_url: str = str(supply[CONF_SUPPLIER_URL])
+        self.supplier_name: str = str(supply[CONF_SUPPLIER_NAME])
+        self.tariff_name: str = str(supply[CONF_TARIFF_NAME])
+        self.tariff_id: str = str(supply[CONF_TARIFF_ID])
+        self.payment_method: str | None = supply.get(CONF_PAYMENT_METHOD)
+        self.fuel_type: str = str(supply.get(CONF_FUEL_TYPE, FUEL_ELECTRICITY))
+        self.energy_flow: str = str(supply.get(CONF_ENERGY_FLOW, ENERGY_FLOW_IMPORT))
+        self.tariff_type: str = str(supply.get(CONF_TARIFF_TYPE, TARIFF_TYPE_STATIC))
         self.vat_rate: float = float(
             config_entry.options.get(CONF_VAT_RATE, DEFAULT_VAT_RATE)
         )
@@ -71,10 +85,7 @@ class TiTariffCoordinator(DataUpdateCoordinator[Tariff]):
             hass,
             _LOGGER,
             config_entry=config_entry,
-            name=(
-                f"{DOMAIN} {config_entry.data[CONF_SUPPLIER_NAME]} "
-                f"{config_entry.data[CONF_TARIFF_NAME]}"
-            ),
+            name=f"{DOMAIN} {self.supplier_name} {self.tariff_name}",
             update_interval=(
                 UPDATE_INTERVAL_DYNAMIC
                 if self.tariff_type == TARIFF_TYPE_DYNAMIC
@@ -128,8 +139,8 @@ class TiTariffCoordinator(DataUpdateCoordinator[Tariff]):
                 ISSUE_TARIFF_WITHDRAWN,
                 translation_key="tariff_withdrawn",
                 placeholders={
-                    "tariff_name": str(self.config_entry.data[CONF_TARIFF_NAME]),
-                    "supplier_name": str(self.config_entry.data[CONF_SUPPLIER_NAME]),
+                    "tariff_name": self.tariff_name,
+                    "supplier_name": self.supplier_name,
                     "tariff_id": self.tariff_id,
                 },
             )
@@ -141,7 +152,7 @@ class TiTariffCoordinator(DataUpdateCoordinator[Tariff]):
                 ISSUE_SUPPLIER_UNREACHABLE,
                 translation_key="supplier_unreachable",
                 placeholders={
-                    "supplier_name": str(self.config_entry.data[CONF_SUPPLIER_NAME]),
+                    "supplier_name": self.supplier_name,
                     "error": str(err),
                 },
             )
@@ -164,7 +175,7 @@ class TiTariffCoordinator(DataUpdateCoordinator[Tariff]):
                 ISSUE_REGION_MISMATCH,
                 translation_key="region_mismatch",
                 placeholders={
-                    "tariff_name": str(self.config_entry.data[CONF_TARIFF_NAME]),
+                    "tariff_name": self.tariff_name,
                     "tariff_region": tariff.gsp_group_id,
                     "configured_region": self.region,
                 },

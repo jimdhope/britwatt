@@ -3,6 +3,35 @@
 All notable user-visible changes to BritWatt, the Tariff Interoperability
 (TI) integration.
 
+## Unreleased
+
+### Changed
+
+- One BritWatt entry now covers a whole property instead of one fuel. Setup
+  asks for the postcode, lets you correct the supply area, then asks you to
+  tick the supplies the property has — gas, electricity import and/or
+  electricity export (at least one). You then pick the supplier and tariff
+  for each ticked supply in turn, and gas and electricity may come from
+  different suppliers. The entry title is the postcode followed by the
+  supplier names, for example `YO16 4RS — Sample Supplier`, or
+  `YO16 4RS — Sample Supplier, Other Supplier` when the supplies come from
+  different suppliers. Because an entry now covers a whole property, a
+  second entry for a postcode that already has one is blocked; reconfigure
+  the existing entry to add or remove supplies.
+- Every entity name carries its fuel: **Electricity unit rate** /
+  **Gas unit rate**, **Electricity standing charge** /
+  **Gas standing charge**, the dynamic-window entities likewise
+  (**Electricity current window price**, **Gas next window price**,
+  **Electricity cheapest window today**, **Gas current window end**, and
+  so on), and **Electricity export unit rate** for export tariffs. The
+  suggested entity ids for new entries include the fuel too. Device names
+  no longer carry a fuel suffix: there is one device per property entry.
+- Existing entries pick up the new entity names automatically on upgrade
+  (entity names come from translations, and unique ids are unchanged, so
+  your Energy Dashboard and automation references keep working with the
+  same entity ids). Entries from 0.1.x are migrated to the new data shape
+  automatically and keep working as single-supply entries.
+
 ## 0.1.1 — 9 Dec 2026
 
 ### Changed

@@ -1,4 +1,4 @@
-"""Config flow: postcode -> region -> fuel -> supplier -> tariff."""
+"""Config flow: postcode -> region -> supplies -> supplier/tariff per supply."""
 
 from __future__ import annotations
 
@@ -42,13 +42,9 @@ from .const import (
     CONF_FUEL_TYPE,
     CONF_GSP_GROUP,
     CONF_MPID,
-    CONF_PAYMENT_METHOD,
     CONF_POSTCODE,
-    CONF_SUPPLIER_NAME,
-    CONF_SUPPLIER_URL,
+    CONF_SUPPLIES,
     CONF_TARIFF_ID,
-    CONF_TARIFF_NAME,
-    CONF_TARIFF_TYPE,
     CONF_VAT_RATE,
     DEFAULT_VAT_RATE,
     DOMAIN,
@@ -60,6 +56,9 @@ from .const import (
     REGISTER_URL,
     TARIFF_TYPE_DYNAMIC,
     TARIFF_TYPE_STATIC,
+    build_supply,
+    entry_supplies,
+    entry_title,
 )
 from .region_map import (
     InvalidPostcodeError,
@@ -72,16 +71,20 @@ from .region_map import (
 _LOGGER = logging.getLogger(__name__)
 
 
-def _build_unique_id(postcode: str, mpid: str, tariff_id: str) -> str:
-    return "|".join((postcode.replace(" ", ""), mpid, tariff_id))
+def _build_unique_id(postcode: str) -> str:
+    """Return the unique id for a property entry: the postcode without spaces."""
+    return postcode.replace(" ", "")
 
 
 #: Selector option values double as translation keys, so they must be
 #: lowercase slugs; the TI API codes are what is stored and sent to suppliers.
-_FUEL_BY_SLUG: Final = {"electricity": FUEL_ELECTRICITY, "gas": FUEL_GAS}
-_FLOW_BY_SLUG: Final = {"import": ENERGY_FLOW_IMPORT, "export": ENERGY_FLOW_EXPORT}
-_SLUG_BY_FUEL: Final = {code: slug for slug, code in _FUEL_BY_SLUG.items()}
-_SLUG_BY_FLOW: Final = {code: slug for slug, code in _FLOW_BY_SLUG.items()}
+#: Gas export is not offered because it does not exist.
+_SUPPLY_BY_SLUG: Final = {
+    "gas": (FUEL_GAS, ENERGY_FLOW_IMPORT),
+    "electricity_import": (FUEL_ELECTRICITY, ENERGY_FLOW_IMPORT),
+    "electricity_export": (FUEL_ELECTRICITY, ENERGY_FLOW_EXPORT),
+}
+_SLUG_BY_SUPPLY: Final = {pair: slug for slug, pair in _SUPPLY_BY_SLUG.items()}
 
 
 def _gsp_slug(gsp_group: str) -> str:
@@ -95,9 +98,9 @@ def _gsp_from_slug(slug: str) -> str:
 
 
 class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Handle the config flow for a tariff entry."""
+    """Handle the config flow for a property entry."""
 
-    VERSION = 1
+    VERSION = 2
 
     def __init__(self) -> None:
         """Initialise flow state."""
@@ -108,6 +111,10 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
         self._suppliers: list[SupplierEndpoint] = []
         self._supplier: SupplierEndpoint | None = None
         self._tariffs: list[TariffSummary] = []
+        self._pending_supplies: list[tuple[str, str]] = []
+        self._current_supply: int = 0
+        self._completed_supplies: list[dict[str, Any]] = []
+        self._default_supply_slugs: list[str] = []
         self._reconfigure_entry: ConfigEntry | None = None
         self._translations: dict[str, str] | None = None
 
@@ -142,6 +149,21 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
         labels = await self._async_selector_labels("gsp_group")
         return labels.get(_gsp_slug(gsp_group)) or region_name(gsp_group)
 
+    async def _async_supply_label(self) -> str:
+        """Return the translated label of the supply currently being picked."""
+        labels = await self._async_selector_labels("supplies")
+        slug = _SLUG_BY_SUPPLY[(self._fuel_type, self._energy_flow)]
+        return labels.get(slug, slug)
+
+    def _async_postcode_in_use(self, postcode: str) -> bool:
+        """Return True when another entry already covers this postcode."""
+        normalised = postcode.replace(" ", "").upper()
+        return any(
+            str(existing.data.get(CONF_POSTCODE, "")).replace(" ", "").upper()
+            == normalised
+            for existing in self.hass.config_entries.async_entries(DOMAIN)
+        )
+
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -156,9 +178,13 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
             except UnsupportedRegionError:
                 errors["base"] = "unsupported_region"
             else:
+                if self._reconfigure_entry is None and self._async_postcode_in_use(
+                    postcode
+                ):
+                    return self.async_abort(reason="already_configured")
                 self._postcode = postcode
                 self._gsp_group = gsp_group
-                return await self.async_step_fuel()
+                return await self.async_step_region()
 
         default_postcode = self._postcode
         if not default_postcode and self._reconfigure_entry is not None:
@@ -181,79 +207,13 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={"example": "SW1A 1AA"},
         )
 
-    async def async_step_fuel(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Ask which fuel and direction this tariff is for."""
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            fuel_type = _FUEL_BY_SLUG[str(user_input[CONF_FUEL_TYPE])]
-            energy_flow = _FLOW_BY_SLUG[
-                str(user_input.get(CONF_ENERGY_FLOW, "import"))
-            ]
-            if fuel_type == FUEL_GAS and energy_flow == ENERGY_FLOW_EXPORT:
-                errors["base"] = "gas_export_not_supported"
-            else:
-                self._fuel_type = fuel_type
-                self._energy_flow = energy_flow
-                try:
-                    suppliers = await self._client.async_get_suppliers(REGISTER_URL)
-                except TiApiError as err:
-                    _LOGGER.warning("Could not read supplier register: %s", err)
-                    errors["base"] = "cannot_connect"
-                else:
-                    self._suppliers = [s for s in suppliers if s.active]
-                    if not self._suppliers:
-                        errors["base"] = "no_suppliers"
-                    else:
-                        return await self.async_step_region()
-
-        default_fuel = _SLUG_BY_FUEL[self._fuel_type]
-        default_flow = _SLUG_BY_FLOW[self._energy_flow]
-        if self._reconfigure_entry is not None:
-            default_fuel = _SLUG_BY_FUEL.get(
-                str(self._reconfigure_entry.data.get(CONF_FUEL_TYPE, self._fuel_type)),
-                default_fuel,
-            )
-            default_flow = _SLUG_BY_FLOW.get(
-                str(
-                    self._reconfigure_entry.data.get(
-                        CONF_ENERGY_FLOW, self._energy_flow
-                    )
-                ),
-                default_flow,
-            )
-        return self.async_show_form(
-            step_id="fuel",
-            data_schema=probatio.Schema(
-                {
-                    probatio.Required(CONF_FUEL_TYPE, default=default_fuel): SelectSelector(
-                        SelectSelectorConfig(
-                            options=list(_FUEL_BY_SLUG),
-                            mode=SelectSelectorMode.LIST,
-                            translation_key="fuel_type",
-                        )
-                    ),
-                    probatio.Required(CONF_ENERGY_FLOW, default=default_flow): SelectSelector(
-                        SelectSelectorConfig(
-                            options=list(_FLOW_BY_SLUG),
-                            mode=SelectSelectorMode.LIST,
-                            translation_key="energy_flow",
-                        )
-                    ),
-                }
-            ),
-            errors=errors,
-            description_placeholders={"postcode": self._postcode},
-        )
-
     async def async_step_region(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Confirm (or correct) the detected supply area."""
         if user_input is not None:
             self._gsp_group = _gsp_from_slug(str(user_input[CONF_GSP_GROUP]))
-            return await self.async_step_supplier()
+            return await self.async_step_supplies()
 
         return self.async_show_form(
             step_id="region",
@@ -277,10 +237,70 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
             },
         )
 
+    async def async_step_supplies(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask which supplies the property has, then load the supplier register."""
+        errors: dict[str, str] = {}
+        defaults = list(self._default_supply_slugs)
+        if user_input is not None:
+            ticked = user_input.get(CONF_SUPPLIES) or []
+            selected = [slug for slug in _SUPPLY_BY_SLUG if slug in ticked]
+            if not selected:
+                errors["base"] = "no_supplies_selected"
+            else:
+                defaults = selected
+                try:
+                    suppliers = await self._client.async_get_suppliers(REGISTER_URL)
+                except TiApiError as err:
+                    _LOGGER.warning("Could not read supplier register: %s", err)
+                    errors["base"] = "cannot_connect"
+                else:
+                    self._suppliers = [s for s in suppliers if s.active]
+                    if not self._suppliers:
+                        errors["base"] = "no_suppliers"
+                    else:
+                        self._pending_supplies = [
+                            _SUPPLY_BY_SLUG[slug] for slug in selected
+                        ]
+                        self._current_supply = 0
+                        self._completed_supplies = []
+                        self._activate_current_supply()
+                        return await self.async_step_supplier()
+
+        return self.async_show_form(
+            step_id="supplies",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(CONF_SUPPLIES, default=defaults): SelectSelector(
+                        SelectSelectorConfig(
+                            options=list(_SUPPLY_BY_SLUG),
+                            mode=SelectSelectorMode.LIST,
+                            multiple=True,
+                            translation_key="supplies",
+                        )
+                    ),
+                }
+            ),
+            errors=errors,
+            description_placeholders={
+                "postcode": self._postcode,
+                "region": await self._async_region_label(self._gsp_group),
+            },
+        )
+
+    def _activate_current_supply(self) -> None:
+        """Point the supplier/tariff steps at the pending supply being picked."""
+        self._fuel_type, self._energy_flow = self._pending_supplies[
+            self._current_supply
+        ]
+        self._supplier = None
+        self._tariffs = []
+
     async def async_step_supplier(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Pick a supplier from the register."""
+        """Pick a supplier from the register for the current supply."""
         errors: dict[str, str] = {}
         if user_input is not None:
             mpid = str(user_input[CONF_MPID])
@@ -306,7 +326,6 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
                         self._tariffs = tariffs
                         return await self.async_step_tariff()
 
-        fuel_labels = await self._async_selector_labels("fuel_type")
         return self.async_show_form(
             step_id="supplier",
             data_schema=probatio.Schema(
@@ -332,16 +351,14 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={
                 "region": await self._async_region_label(self._gsp_group),
                 "gsp_group": self._gsp_group,
-                "fuel": fuel_labels.get(
-                    _SLUG_BY_FUEL[self._fuel_type], _SLUG_BY_FUEL[self._fuel_type]
-                ),
+                "supply": await self._async_supply_label(),
             },
         )
 
     async def async_step_tariff(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Pick one of the supplier's tariffs for the selected fuel/flow."""
+        """Pick one of the supplier's tariffs for the current supply."""
         errors: dict[str, str] = {}
         if user_input is not None:
             tariff_id = str(user_input[CONF_TARIFF_ID])
@@ -367,8 +384,6 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
                     else:
                         return await self._async_finish(tariff)
 
-        fuel_labels = await self._async_selector_labels("fuel_type")
-        flow_labels = await self._async_selector_labels("energy_flow")
         return self.async_show_form(
             step_id="tariff",
             data_schema=probatio.Schema(
@@ -391,12 +406,7 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
                 ),
                 "region": await self._async_region_label(self._gsp_group),
                 "count": str(len(self._tariffs)),
-                "fuel": fuel_labels.get(
-                    _SLUG_BY_FUEL[self._fuel_type], _SLUG_BY_FUEL[self._fuel_type]
-                ),
-                "flow": flow_labels.get(
-                    _SLUG_BY_FLOW[self._energy_flow], _SLUG_BY_FLOW[self._energy_flow]
-                ).lower(),
+                "supply": await self._async_supply_label(),
             },
         )
 
@@ -408,10 +418,28 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def _async_finish(self, tariff: Tariff) -> ConfigFlowResult:
+        """Store the finished supply, then move to the next ticked supply."""
         assert self._supplier is not None
-        await self.async_set_unique_id(
-            _build_unique_id(self._postcode, self._supplier.mpid, tariff.tariff_id)
+        self._completed_supplies.append(
+            build_supply(
+                fuel_type=self._fuel_type,
+                energy_flow=self._energy_flow,
+                mpid=self._supplier.mpid,
+                supplier_name=self._supplier.company_legal_name,
+                supplier_url=self._supplier.url,
+                tariff_id=tariff.tariff_id,
+                tariff_name=tariff.name,
+                payment_method=tariff.payment_method,
+                tariff_type=tariff.tariff_type,
+            )
         )
+        if self._current_supply + 1 < len(self._pending_supplies):
+            self._current_supply += 1
+            self._activate_current_supply()
+            return await self.async_step_supplier()
+
+        unique_id = _build_unique_id(self._postcode)
+        await self.async_set_unique_id(unique_id)
         if self._reconfigure_entry is None:
             self._abort_if_unique_id_configured()
         else:
@@ -420,24 +448,15 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
         data = {
             CONF_POSTCODE: self._postcode,
             CONF_GSP_GROUP: self._gsp_group,
-            CONF_MPID: self._supplier.mpid,
-            CONF_SUPPLIER_NAME: self._supplier.company_legal_name,
-            CONF_SUPPLIER_URL: self._supplier.url,
-            CONF_TARIFF_ID: tariff.tariff_id,
-            CONF_TARIFF_NAME: tariff.name,
-            CONF_PAYMENT_METHOD: tariff.payment_method,
-            CONF_FUEL_TYPE: self._fuel_type,
-            CONF_ENERGY_FLOW: self._energy_flow,
-            CONF_TARIFF_TYPE: tariff.tariff_type,
+            CONF_SUPPLIES: self._completed_supplies,
         }
-        title = (
-            f"{self._postcode} {self._supplier.company_legal_name} {tariff.name}"
-        )
+        title = entry_title(self._postcode, self._completed_supplies)
         if self._reconfigure_entry is not None:
             return self.async_update_reload_and_abort(
                 self._reconfigure_entry,
-                data_updates=data,
+                unique_id=unique_id,
                 title=title,
+                data=data,
             )
         return self.async_create_entry(title=title, data=data)
 
@@ -454,14 +473,22 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
         self._reconfigure_entry = entry
         self._postcode = str(entry.data.get(CONF_POSTCODE, ""))
         self._gsp_group = str(entry.data.get(CONF_GSP_GROUP, "_A"))
-        self._fuel_type = str(entry.data.get(CONF_FUEL_TYPE, FUEL_ELECTRICITY))
-        self._energy_flow = str(entry.data.get(CONF_ENERGY_FLOW, ENERGY_FLOW_IMPORT))
+        self._default_supply_slugs = []
+        for supply in entry_supplies(entry.data):
+            slug = _SLUG_BY_SUPPLY.get(
+                (
+                    str(supply.get(CONF_FUEL_TYPE, "")),
+                    str(supply.get(CONF_ENERGY_FLOW, "")),
+                )
+            )
+            if slug is not None:
+                self._default_supply_slugs.append(slug)
         return await self.async_step_user()
 
     async def _async_get_tariffs(
         self, supplier: SupplierEndpoint
     ) -> list[TariffSummary]:
-        """Fetch and filter the supplier's tariffs for the selected fuel/flow."""
+        """Fetch and filter the supplier's tariffs for the current supply."""
         summaries = await self._client.async_get_tariffs(
             supplier.url,
             supplier.mpid,

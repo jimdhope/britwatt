@@ -21,6 +21,7 @@ from custom_components.ti_tariffs.const import (
     CONF_GSP_GROUP,
     CONF_MPID,
     CONF_POSTCODE,
+    CONF_SUPPLIES,
     CONF_TARIFF_ID,
     DOMAIN,
     ENERGY_FLOW_IMPORT,
@@ -52,14 +53,13 @@ async def _advance_to_tariff(
     mock_register(aioclient_mock)
     mock_tariff_list(aioclient_mock)
     result = await _start(hass)
-    assert result["step_id"] == "fuel"
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"},
-    )
     assert result["step_id"] == "region"
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_GSP_GROUP: "a"}
+    )
+    assert result["step_id"] == "supplies"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_SUPPLIES: ["electricity_import"]}
     )
     assert result["step_id"] == "supplier"
     return await hass.config_entries.flow.async_configure(
@@ -97,6 +97,21 @@ async def test_unknown_tariff_selection_is_rejected(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "tariff"
     assert result["errors"] == {"base": "unknown"}
+
+
+
+async def test_unknown_supply_slug_is_rejected(hass: HomeAssistant) -> None:
+    """A supply slug outside the offered three ticks nothing valid."""
+    flow = TiTariffsConfigFlow()
+    flow.hass = hass
+    flow.flow_id = "test-supplies"
+    flow.context = cast(Any, {"source": "user", "flow_id": "test-supplies"})
+
+    result = await flow.async_step_supplies({CONF_SUPPLIES: ["gas_export"]})
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "supplies"
+    assert result["errors"] == {"base": "no_supplies_selected"}
 
 
 async def test_tariff_detail_server_error_is_reported(
@@ -216,10 +231,6 @@ async def test_flow_labels_are_translated(
     mock_tariff_list(aioclient_mock)
 
     result = await _start(hass)
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"},
-    )
     placeholders = result["description_placeholders"]
     assert placeholders is not None
     assert placeholders["detected_region"] == "Eastern"
@@ -227,9 +238,13 @@ async def test_flow_labels_are_translated(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_GSP_GROUP: "a"}
     )
+    assert result["step_id"] == "supplies"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_SUPPLIES: ["electricity_import"]}
+    )
     placeholders = result["description_placeholders"]
     assert placeholders is not None
-    assert placeholders["fuel"] == "Electricity"
+    assert placeholders["supply"] == "Electricity import"
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_MPID: MPID}

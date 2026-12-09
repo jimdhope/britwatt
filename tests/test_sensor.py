@@ -96,6 +96,12 @@ async def test_entity_and_device_registry(
     assert entity_entry.unique_id == "entry_test_unit_rate"
     assert entity_entry.has_entity_name
     assert entity_entry.device_id is not None
+    assert entity_entry.original_name == "Electricity unit rate"
+    assert entity_entry.translation_key == "unit_rate_electricity"
+    assert entity_entry.entity_id == (
+        "sensor.sample_supplier_bgas_longer_fix_may28_v2_electricity_"
+        "unit_rate"
+    )
 
     device = dr.async_get(hass).async_get_device_by_identifier(
         (DOMAIN, entry.entry_id), entry.entry_id

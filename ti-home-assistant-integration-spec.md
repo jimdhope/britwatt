@@ -1,7 +1,8 @@
 # TI Home Assistant Integration — Spec (draft for approval)
 
 **Goal:** `goal_078f594dd7f3` — TI Home Assistant plugin for Energy Dashboard
-**Status:** Draft, written 9 Dec 2026. No code. For Jim to approve or argue with.
+**Status:** Revised 9 Dec 2026 — v0.2 redesign (one entry per property, multi-fuel
+setup). v0.1.1 was built to the original spec; the redesign below is not yet built.
 **Source of the idea:** the smart-appliance section of the TI blog post — appliances don't know the price; TI fixes that.
 
 ## 1. Purpose
@@ -49,9 +50,15 @@ depend on the platform being up.
 
 - **Shape:** full custom integration, HACS-style (option 1). Not a bridge to
   the platform, not a minimal slice, not waiting for go-live.
-- **Setup:** postcode in the config flow. One config entry per property,
-  fuel and tariff. Multiple entries allowed — e.g. a second property.
-  Exact duplicates blocked.
+- **Setup:** postcode in the config flow. One config entry per property
+  (address), not per fuel. A single entry can hold gas, electricity import
+  and electricity export — gas export does not exist. Multiple entries
+  allowed — e.g. a second property. Exact duplicates blocked.
+- **Multi-fuel setup (decided 9 Dec 2026):** one setup workflow per property.
+  The user ticks which supplies they want — gas, electricity import,
+  electricity export (checkboxes, at least one) — then picks the supplier
+  and tariff for each ticked supply. Suppliers may differ per fuel. This
+  replaces going through setup three times for the same property.
 - **Fuels:** both gas and electricity, from v1.
 - **Dynamic pricing:** in v1, not deferred.
 - **Quality target:** meet Home Assistant Gold, stretch to Platinum (see §11).
@@ -75,17 +82,25 @@ VAT, export) are now decided above, in §3.
 1. User adds the integration and enters a postcode.
 2. Postcode maps to a region (electricity supply area / gas LDZ).
 3. Integration fetches the supplier list from the RECCo register.
-4. User picks a supplier.
-5. Integration fetches that supplier's tariffs for the region and fuel.
-6. User picks a tariff.
-7. Integration creates the entities (§6) and the entry is saved.
+4. User ticks which supplies they want: gas, electricity import,
+   electricity export. At least one must be ticked.
+5. For each ticked supply, in turn: user picks a supplier, then a tariff
+   for that supply. Suppliers and tariffs are chosen independently per
+   supply, so gas and electricity may come from different suppliers.
+6. Integration creates the entities (§6) and the entry is saved — one
+   entry, one device, per property.
 
-Changing supplier or tariff later happens through a reconfiguration flow —
-no removing and re-adding the entry.
+Changing supplier or tariff later, or adding/removing a supply, happens
+through a reconfiguration flow — no removing and re-adding the entry.
 
 ## 6. Entities
 
-One device per tariff entry, with complete device info. Entities:
+One device per property entry, with complete device info. Entities are
+created per supply held by the entry, and every entity name carries its
+fuel so gas and electricity are distinguishable at a glance — e.g.
+"Electricity unit rate" / "Gas unit rate", "Electricity standing charge" /
+"Gas standing charge". Unique IDs include the fuel, so two supplies sharing
+a tariff name still get distinct entities.
 
 - **Unit rate sensor** — the key entity. State is the current price per kWh
   (inc. VAT), unit `GBP/kWh`, device class monetary. This is what the Energy
@@ -194,6 +209,10 @@ Honest notes:
 
 ## 13. Open questions
 
+- Migration of v0.1.x single-fuel entries: proposed — no forced migration.
+  An entry holds a list of fuel configs, so an old entry is simply a
+  property entry with one fuel. It keeps working as-is and can gain fuels
+  via the reconfigure flow. (Jim to confirm.)
 - Gas LDZ region: dummy gas data carries none. Confirm what real supplier
   data carries before finalising gas region mapping.
 - Export feasibility: dummy data includes export tariffs and the platform
@@ -212,6 +231,10 @@ Honest notes:
    standing charge, reconfiguration flow, repair issues, diagnostics.
 3. **Quality pass:** translations, docs, >95% test coverage, strict typing.
 4. **HACS:** repo, brand assets, submission.
+5. **Redesign (v0.2, not yet built):** one entry per property, multi-fuel
+   setup with checkboxes, fuel-labelled entities, per-supply reconfigure,
+   backwards-compatible single-fuel entries. Build route as before:
+   OpenCode builds, Monty supervises and verifies.
 
 Build route when agreed: spec → OpenCode thin slice (Monty plans, OpenCode
 builds, per the token slowdown) → review against this spec.

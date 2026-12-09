@@ -1,25 +1,43 @@
 {
   "entity": {
     "sensor": {
-      "unit_rate": {
+      "unit_rate_electricity": {
         "default": "mdi:currency-gbp"
       },
-      "export_unit_rate": {
+      "unit_rate_gas": {
+        "default": "mdi:currency-gbp"
+      },
+      "export_unit_rate_electricity": {
         "default": "mdi:cash-plus"
       },
-      "standing_charge": {
+      "standing_charge_electricity": {
         "default": "mdi:calendar-today"
       },
-      "current_window_price": {
+      "standing_charge_gas": {
+        "default": "mdi:calendar-today"
+      },
+      "current_window_price_electricity": {
         "default": "mdi:cash-clock"
       },
-      "next_window_price": {
+      "current_window_price_gas": {
+        "default": "mdi:cash-clock"
+      },
+      "next_window_price_electricity": {
         "default": "mdi:cash-clock-outline"
       },
-      "cheapest_window_today": {
+      "next_window_price_gas": {
+        "default": "mdi:cash-clock-outline"
+      },
+      "cheapest_window_today_electricity": {
         "default": "mdi:timeline-clock-outline"
       },
-      "current_window_end": {
+      "cheapest_window_today_gas": {
+        "default": "mdi:timeline-clock-outline"
+      },
+      "current_window_end_electricity": {
+        "default": "mdi:timer-outline"
+      },
+      "current_window_end_gas": {
         "default": "mdi:timer-outline"
       }
     }

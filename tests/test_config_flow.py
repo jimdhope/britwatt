@@ -1,4 +1,4 @@
-"""Tests for the postcode -> region -> supplier -> tariff config flow."""
+"""Tests for the postcode -> region -> supplies -> supplier/tariff config flow."""
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ from custom_components.ti_tariffs.const import (
     CONF_PAYMENT_METHOD,
     CONF_POSTCODE,
     CONF_SUPPLIER_NAME,
+    CONF_SUPPLIES,
     CONF_SUPPLIER_URL,
     CONF_TARIFF_ID,
     CONF_TARIFF_NAME,
@@ -41,28 +42,21 @@ from custom_components.ti_tariffs.const import (
 )
 from tests.helpers import (
     MPID,
+    OTHER_MPID,
+    OTHER_SUPPLIER_NAME,
     REGISTER_SUPPLIERS_URL,
     SUPPLIER_URL,
+    entry_data,
     entry_unique_id,
     load_fixture,
     mock_register,
     mock_tariff_detail,
     mock_tariff_list,
+    property_entry_data,
+    supply_data,
 )
 
-CONFIG_ENTRY_DATA = {
-    CONF_POSTCODE: "NR1 1AA",
-    CONF_GSP_GROUP: "_A",
-    CONF_MPID: MPID,
-    CONF_SUPPLIER_NAME: "Sample Supplier - BGAS",
-    CONF_SUPPLIER_URL: SUPPLIER_URL,
-    CONF_TARIFF_ID: "12750_A_DD_E",
-    CONF_TARIFF_NAME: "Longer Fix May28 v2",
-    CONF_PAYMENT_METHOD: "direct_debit",
-    CONF_FUEL_TYPE: FUEL_ELECTRICITY,
-    CONF_ENERGY_FLOW: ENERGY_FLOW_IMPORT,
-    CONF_TARIFF_TYPE: TARIFF_TYPE_STATIC,
-}
+CONFIG_ENTRY_DATA = property_entry_data()
 
 
 def _tariff_options(result: ConfigFlowResult) -> set[str]:
@@ -77,24 +71,26 @@ def _tariff_options(result: ConfigFlowResult) -> set[str]:
 
 
 async def _advance_to_tariff(
-    hass: HomeAssistant, flow_id: str
+    hass: HomeAssistant,
+    flow_id: str,
+    *,
+    supplies: Sequence[str] = ("electricity_import",),
+    mpid: str = MPID,
 ) -> ConfigFlowResult:
-    """Drive the flow from fuel step to the tariff form."""
-    result = await hass.config_entries.flow.async_configure(
-        flow_id, {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"}
-    )
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "region"
-
+    """Drive the flow from the region step to the first tariff form."""
     result = await hass.config_entries.flow.async_configure(
         flow_id, {CONF_GSP_GROUP: "a"}
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "supplier"
+    assert result["step_id"] == "supplies"
 
     result = await hass.config_entries.flow.async_configure(
-        flow_id, {CONF_MPID: MPID}
+        flow_id, {CONF_SUPPLIES: list(supplies)}
     )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "supplier"
+
+    result = await hass.config_entries.flow.async_configure(flow_id, {CONF_MPID: mpid})
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "tariff"
     return result
@@ -103,7 +99,7 @@ async def _advance_to_tariff(
 async def test_full_flow_creates_entry(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    """A postcode, fuel, region, supplier and tariff create one config entry."""
+    """A postcode, region, one ticked supply, supplier and tariff create one entry."""
     mock_register(aioclient_mock)
     mock_tariff_list(aioclient_mock, gsp_group="_A")
     mock_tariff_detail(aioclient_mock)
@@ -118,12 +114,6 @@ async def test_full_flow_creates_entry(
         result["flow_id"], {CONF_POSTCODE: "nr1 1aa"}
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "fuel"
-
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"}
-    )
-    assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "region"
     placeholders = result["description_placeholders"]
     assert placeholders is not None
@@ -132,6 +122,12 @@ async def test_full_flow_creates_entry(
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_GSP_GROUP: "a"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "supplies"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_SUPPLIES: ["electricity_import"]}
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "supplier"
@@ -146,12 +142,12 @@ async def test_full_flow_creates_entry(
         result["flow_id"], {CONF_TARIFF_ID: "12750_A_DD_E"}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "NR1 1AA Sample Supplier - BGAS Longer Fix May28 v2"
+    assert result["title"] == "NR1 1AA \u2014 Sample Supplier - BGAS"
     assert result["data"] == CONFIG_ENTRY_DATA
 
     entries = hass.config_entries.async_entries(DOMAIN)
     assert len(entries) == 1
-    assert entries[0].unique_id == entry_unique_id()
+    assert entries[0].unique_id == "NR11AA"
 
 
 async def test_tariff_list_is_filtered(
@@ -167,7 +163,7 @@ async def test_tariff_list_is_filtered(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_POSTCODE: "NR1 1AA"}
     )
-    assert result["step_id"] == "fuel"
+    assert result["step_id"] == "region"
     result = await _advance_to_tariff(hass, result["flow_id"])
 
     options = _tariff_options(result)
@@ -240,22 +236,26 @@ async def test_register_unreachable(
         result["flow_id"], {CONF_POSTCODE: "NR1 1AA"}
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "fuel"
+    assert result["step_id"] == "region"
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"}
+        result["flow_id"], {CONF_GSP_GROUP: "a"}
+    )
+    assert result["step_id"] == "supplies"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_SUPPLIES: ["electricity_import"]}
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "fuel"
+    assert result["step_id"] == "supplies"
     assert result["errors"] == {"base": "cannot_connect"}
 
     # Error recovery: the register comes back.
     aioclient_mock.clear_requests()
     mock_register(aioclient_mock)
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"}
+        result["flow_id"], {CONF_SUPPLIES: ["electricity_import"]}
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "region"
+    assert result["step_id"] == "supplier"
 
 
 async def test_register_has_no_active_suppliers(
@@ -271,11 +271,14 @@ async def test_register_has_no_active_suppliers(
         result["flow_id"], {CONF_POSTCODE: "NR1 1AA"}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"}
+        result["flow_id"], {CONF_GSP_GROUP: "a"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_SUPPLIES: ["electricity_import"]}
     )
 
     assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "fuel"
+    assert result["step_id"] == "supplies"
     assert result["errors"] == {"base": "no_suppliers"}
 
 
@@ -293,10 +296,10 @@ async def test_supplier_endpoint_unreachable(
         result["flow_id"], {CONF_POSTCODE: "NR1 1AA"}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"}
+        result["flow_id"], {CONF_GSP_GROUP: "a"}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_GSP_GROUP: "a"}
+        result["flow_id"], {CONF_SUPPLIES: ["electricity_import"]}
     )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_MPID: MPID}
@@ -335,10 +338,10 @@ async def test_supplier_has_no_static_tariffs(
         result["flow_id"], {CONF_POSTCODE: "NR1 1AA"}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"}
+        result["flow_id"], {CONF_GSP_GROUP: "a"}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_GSP_GROUP: "a"}
+        result["flow_id"], {CONF_SUPPLIES: ["electricity_import"]}
     )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_MPID: MPID}
@@ -376,33 +379,27 @@ async def test_tariff_detail_missing(
 async def test_duplicate_entry_is_blocked(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    """The same postcode + supplier + tariff cannot be added twice."""
+    """A second entry for the same postcode is blocked at the postcode step."""
     existing = MockConfigEntry(
         domain=DOMAIN,
         title="Existing",
-        data=CONFIG_ENTRY_DATA,
+        # A legacy flat-shape entry still blocks its postcode.
+        data=entry_data(),
         unique_id=entry_unique_id(),
     )
     existing.add_to_hass(hass)
-
-    mock_register(aioclient_mock)
-    mock_tariff_list(aioclient_mock)
-    mock_tariff_detail(aioclient_mock)
 
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "user"}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_POSTCODE: "NR1 1AA"}
-    )
-    result = await _advance_to_tariff(hass, result["flow_id"])
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_TARIFF_ID: "12750_A_DD_E"}
+        result["flow_id"], {CONF_POSTCODE: "nr1 1aa"}
     )
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
     assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+    assert aioclient_mock.call_count == 0
 
 
 async def test_region_override_is_used(
@@ -422,10 +419,10 @@ async def test_region_override_is_used(
         result["flow_id"], {CONF_POSTCODE: "NR1 1AA"}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_FUEL_TYPE: "electricity", CONF_ENERGY_FLOW: "import"}
+        result["flow_id"], {CONF_GSP_GROUP: "b"}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_GSP_GROUP: "b"}
+        result["flow_id"], {CONF_SUPPLIES: ["electricity_import"]}
     )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_MPID: MPID}
@@ -436,7 +433,128 @@ async def test_region_override_is_used(
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_GSP_GROUP] == "_B"
-    assert result["data"][CONF_TARIFF_ID] == "12704_B_DD_E"
+    assert result["data"][CONF_SUPPLIES][0][CONF_TARIFF_ID] == "12704_B_DD_E"
+
+
+async def test_all_three_supplies_in_one_setup(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Ticking gas, electricity import and export creates one entry with three supplies."""
+    mock_register(aioclient_mock)
+    mock_tariff_list(aioclient_mock, fuel_type=FUEL_GAS, energy_flow=ENERGY_FLOW_IMPORT)
+    mock_tariff_list(aioclient_mock)
+    mock_tariff_list(aioclient_mock, energy_flow=ENERGY_FLOW_EXPORT)
+    mock_tariff_detail(
+        aioclient_mock, "12704_A_DD_G", payload=load_fixture("tariff_gas.json")
+    )
+    mock_tariff_detail(aioclient_mock)
+    mock_tariff_detail(
+        aioclient_mock, "33350_A_DD_E", payload=load_fixture("tariff_export.json")
+    )
+
+    flow_id = (await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"}))["flow_id"]
+    await hass.config_entries.flow.async_configure(flow_id, {CONF_POSTCODE: "NR1 1AA"})
+    await hass.config_entries.flow.async_configure(flow_id, {CONF_GSP_GROUP: "a"})
+    # Ticked in reverse order; supplies are still picked in canonical order.
+    result = await hass.config_entries.flow.async_configure(
+        flow_id,
+        {CONF_SUPPLIES: ["electricity_export", "electricity_import", "gas"]},
+    )
+
+    expected_supplies = [
+        supply_data(
+            tariff_id="12704_A_DD_G",
+            tariff_name="EV Power Jun27 v1",
+            fuel_type=FUEL_GAS,
+        ),
+        supply_data(),
+        supply_data(
+            tariff_id="33350_A_DD_E",
+            tariff_name="Export Tariff Dummy",
+            energy_flow=ENERGY_FLOW_EXPORT,
+        ),
+    ]
+    expected_labels = ["Gas", "Electricity import", "Electricity export"]
+    for supply, label in zip(expected_supplies, expected_labels, strict=True):
+        assert result["type"] is FlowResultType.FORM
+        assert result["step_id"] == "supplier"
+        placeholders = result["description_placeholders"]
+        assert placeholders is not None
+        assert placeholders["supply"] == label
+        result = await hass.config_entries.flow.async_configure(flow_id, {CONF_MPID: MPID})
+        assert result["step_id"] == "tariff"
+        result = await hass.config_entries.flow.async_configure(
+            flow_id, {CONF_TARIFF_ID: supply[CONF_TARIFF_ID]}
+        )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "NR1 1AA \u2014 Sample Supplier - BGAS"
+    assert result["data"] == property_entry_data(supplies=expected_supplies)
+    entries = hass.config_entries.async_entries(DOMAIN)
+    assert len(entries) == 1
+    assert entries[0].unique_id == "NR11AA"
+
+
+async def test_supplies_can_come_from_different_suppliers(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Gas and electricity supplies pick their suppliers independently."""
+    mock_register(aioclient_mock)
+    mock_tariff_list(aioclient_mock, fuel_type=FUEL_GAS, energy_flow=ENERGY_FLOW_IMPORT)
+    mock_tariff_list(aioclient_mock, mpid=OTHER_MPID)
+    mock_tariff_detail(
+        aioclient_mock, "12704_A_DD_G", payload=load_fixture("tariff_gas.json")
+    )
+    mock_tariff_detail(aioclient_mock, mpid=OTHER_MPID)
+
+    flow_id = (await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"}))["flow_id"]
+    await hass.config_entries.flow.async_configure(flow_id, {CONF_POSTCODE: "NR1 1AA"})
+    await hass.config_entries.flow.async_configure(flow_id, {CONF_GSP_GROUP: "a"})
+    await hass.config_entries.flow.async_configure(
+        flow_id, {CONF_SUPPLIES: ["gas", "electricity_import"]}
+    )
+    await hass.config_entries.flow.async_configure(flow_id, {CONF_MPID: MPID})
+    await hass.config_entries.flow.async_configure(
+        flow_id, {CONF_TARIFF_ID: "12704_A_DD_G"}
+    )
+    await hass.config_entries.flow.async_configure(flow_id, {CONF_MPID: OTHER_MPID})
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {CONF_TARIFF_ID: "12750_A_DD_E"}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == (
+        "NR1 1AA \u2014 Sample Supplier - BGAS, Sample Supplier"
+    )
+    supplies = result["data"][CONF_SUPPLIES]
+    assert supplies[0][CONF_MPID] == MPID
+    assert supplies[0][CONF_FUEL_TYPE] == FUEL_GAS
+    assert supplies[1][CONF_MPID] == OTHER_MPID
+    assert supplies[1][CONF_SUPPLIER_NAME] == OTHER_SUPPLIER_NAME
+    assert supplies[1][CONF_FUEL_TYPE] == FUEL_ELECTRICITY
+
+
+async def test_no_supply_ticked_is_an_error(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Ticking nothing stays on the supplies step with an error, then recovers."""
+    flow_id = (await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"}))["flow_id"]
+    await hass.config_entries.flow.async_configure(flow_id, {CONF_POSTCODE: "NR1 1AA"})
+    await hass.config_entries.flow.async_configure(flow_id, {CONF_GSP_GROUP: "a"})
+    result = await hass.config_entries.flow.async_configure(flow_id, {CONF_SUPPLIES: []})
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "supplies"
+    assert result["errors"] == {"base": "no_supplies_selected"}
+    assert aioclient_mock.call_count == 0
+
+    mock_register(aioclient_mock)
+    mock_tariff_list(aioclient_mock, fuel_type=FUEL_GAS, energy_flow=ENERGY_FLOW_IMPORT)
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {CONF_SUPPLIES: ["gas"]}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "supplier"
 
 
 def test_register_url_is_the_production_register() -> None:
