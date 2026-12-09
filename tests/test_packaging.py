@@ -39,7 +39,7 @@ def test_manifest_branding() -> None:
     manifest = _load_json("custom_components/ti_tariffs/manifest.json")
     assert manifest["domain"] == "ti_tariffs"
     assert manifest["name"] == "BritWatt"
-    assert manifest["version"] == "0.1.0"
+    assert manifest["version"] == "0.1.1"
     assert manifest["documentation"] == REPO_URL
     assert manifest["issue_tracker"] == f"{REPO_URL}/issues"
     assert manifest["codeowners"] == ["@jimdhope"]

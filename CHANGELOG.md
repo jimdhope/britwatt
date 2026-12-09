@@ -3,7 +3,7 @@
 All notable user-visible changes to BritWatt, the Tariff Interoperability
 (TI) integration.
 
-## Unreleased
+## 0.1.1 — 9 Dec 2026
 
 ### Changed
 
