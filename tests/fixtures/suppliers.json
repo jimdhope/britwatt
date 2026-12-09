@@ -1,0 +1,60 @@
+{
+  "data": [
+    {
+      "supplier_mpid": "0004",
+      "company_legal_name": "Global Supply Energy Ltd",
+      "supplier_contact_details": "General Team - Billing@power.uk - 01234 004004",
+      "url": "https://tariffs4.gas.com",
+      "active": false,
+      "last_modified": "2026-04-13T02:30:11.57796Z"
+    },
+    {
+      "supplier_mpid": "0000",
+      "company_legal_name": "Electric Solutions Dynamics Ltd",
+      "supplier_contact_details": "Sales Team - General@electric.io - 01234 000000",
+      "url": "https://tariffs0.energy.co.uk",
+      "active": false,
+      "last_modified": "2026-04-17T02:30:11.54267Z"
+    },
+    {
+      "supplier_mpid": "0001",
+      "company_legal_name": "Dynamics Gas Gas Ltd",
+      "supplier_contact_details": "Support Team - Billing@supply.net - 01234 001001",
+      "url": "https://tariffs1.electric.io",
+      "active": false,
+      "last_modified": "2026-04-16T02:30:11.551246Z"
+    },
+    {
+      "supplier_mpid": "0002",
+      "company_legal_name": "Electric Energy Electric Ltd",
+      "supplier_contact_details": "Billing Team - Account@energy.co.uk - 01234 002002",
+      "url": "https://tariffs2.gas.com",
+      "active": false,
+      "last_modified": "2026-04-15T02:30:11.555579Z"
+    },
+    {
+      "supplier_mpid": "0003",
+      "company_legal_name": "Dynamics Supply Dynamics Ltd",
+      "supplier_contact_details": "Sales Team - Support@gas.com - 01234 003003",
+      "url": "https://tariffs3.gas.com",
+      "active": false,
+      "last_modified": "2026-04-14T02:30:11.564486Z"
+    },
+    {
+      "supplier_mpid": "BGAS",
+      "company_legal_name": "Sample Supplier - BGAS",
+      "supplier_contact_details": "Support Team - info@mythical-company.com",
+      "url": "https://api-test.retailenergycode.co.uk/sample-supplier",
+      "active": true,
+      "last_modified": "2026-10-07T12:52:56.385013Z"
+    },
+    {
+      "supplier_mpid": "0005",
+      "company_legal_name": "Sample Supplier",
+      "supplier_contact_details": "Support Team - info@mythical-company.com",
+      "url": "https://api-test.retailenergycode.co.uk/sample-supplier",
+      "active": true,
+      "last_modified": "2026-10-05T10:54:40.084982Z"
+    }
+  ]
+}

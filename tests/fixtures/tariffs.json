@@ -1,0 +1,94 @@
+{
+  "data": [
+    {
+      "tariff_id": "12704_A_DD_E",
+      "name": "EV Power Jun27 v1",
+      "last_modified": "2026-05-10T00:00:00Z",
+      "tariff_type": "static",
+      "fuel_type": "E",
+      "payment_method": "direct_debit",
+      "metering_point_energy_flow": "I",
+      "gsp_group_id": "_A"
+    },
+    {
+      "tariff_id": "12704_A_DD_G",
+      "name": "EV Power Jun27 v1",
+      "last_modified": "2026-05-10T00:00:00Z",
+      "tariff_type": "static",
+      "fuel_type": "G",
+      "payment_method": "direct_debit",
+      "metering_point_energy_flow": "I",
+      "gsp_group_id": "_A"
+    },
+    {
+      "tariff_id": "12704_B_DD_E",
+      "name": "EV Power Jun27 v1",
+      "last_modified": "2026-05-10T00:00:00Z",
+      "tariff_type": "static",
+      "fuel_type": "E",
+      "payment_method": "direct_debit",
+      "metering_point_energy_flow": "I",
+      "gsp_group_id": "_B"
+    },
+    {
+      "tariff_id": "12705_A_QC_E",
+      "name": "EV Power Jun27 v1",
+      "last_modified": "2026-05-10T00:00:00Z",
+      "tariff_type": "static",
+      "fuel_type": "E",
+      "payment_method": "quarterly_cash",
+      "metering_point_energy_flow": "I",
+      "gsp_group_id": "_A"
+    },
+    {
+      "tariff_id": "12750_A_DD_E",
+      "name": "Longer Fix May28 v2",
+      "last_modified": "2026-05-10T00:00:00Z",
+      "tariff_type": "static",
+      "fuel_type": "E",
+      "payment_method": "direct_debit",
+      "metering_point_energy_flow": "I",
+      "gsp_group_id": "_A"
+    },
+    {
+      "tariff_id": "12751_A_DD_E",
+      "name": "Longer Fix May28 v2",
+      "last_modified": "2026-05-10T00:00:00Z",
+      "tariff_type": "static",
+      "fuel_type": "E",
+      "payment_method": "direct_debit",
+      "metering_point_energy_flow": "I",
+      "gsp_group_id": "_A"
+    },
+    {
+      "tariff_id": "13337_A_DD_E-2026-07-31T00:00:00Z",
+      "name": "Dynamic Test v1",
+      "last_modified": "2026-07-31T00:00:00Z",
+      "tariff_type": "dynamic",
+      "fuel_type": "E",
+      "payment_method": "direct_debit",
+      "metering_point_energy_flow": "I",
+      "gsp_group_id": "_A"
+    },
+    {
+      "tariff_id": "22250_A_DD_E",
+      "name": "Block Tariff May27",
+      "last_modified": "2026-05-15T00:00:00Z",
+      "tariff_type": "static",
+      "fuel_type": "E",
+      "payment_method": "direct_debit",
+      "metering_point_energy_flow": "I",
+      "gsp_group_id": "_A"
+    },
+    {
+      "tariff_id": "33350_A_DD_E",
+      "name": "Export Tariff Dummy",
+      "last_modified": "2026-05-15T00:00:00Z",
+      "tariff_type": "static",
+      "fuel_type": "E",
+      "payment_method": "direct_debit",
+      "metering_point_energy_flow": "E",
+      "gsp_group_id": "_A"
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+"""Shared helpers for the TI integration tests."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Final
+
+from pytest_homeassistant_custom_component.test_util.aiohttp import (
+    AiohttpClientMocker,
+)
+
+from custom_components.ti_tariffs.const import (
+    CONF_GSP_GROUP,
+    CONF_MPID,
+    CONF_PAYMENT_METHOD,
+    CONF_POSTCODE,
+    CONF_SUPPLIER_NAME,
+    CONF_SUPPLIER_URL,
+    CONF_TARIFF_ID,
+    CONF_TARIFF_NAME,
+    DOMAIN,
+    REGISTER_URL,
+)
+
+FIXTURES: Final = Path(__file__).parent / "fixtures"
+
+REGISTER_SUPPLIERS_URL: Final = f"{REGISTER_URL}/suppliers"
+SUPPLIER_URL: Final = "https://api-test.retailenergycode.co.uk/sample-supplier"
+MPID: Final = "BGAS"
+
+
+def load_fixture(name: str) -> Any:
+    """Load a captured dummy-API response."""
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+def tariff_list_url(mpid: str = MPID) -> str:
+    """Return the supplier tariff list URL."""
+    return f"{SUPPLIER_URL}/tariffs/{mpid}"
+
+
+def tariff_detail_url(tariff_id: str, mpid: str = MPID) -> str:
+    """Return the supplier tariff detail URL."""
+    return f"{SUPPLIER_URL}/tariff/{mpid}/{tariff_id}"
+
+
+def mock_register(
+    aioclient_mock: AiohttpClientMocker, payload: Any | None = None
+) -> None:
+    """Mock the central register."""
+    aioclient_mock.get(
+        REGISTER_SUPPLIERS_URL,
+        params={"active": "true"},
+        json=load_fixture("suppliers.json") if payload is None else payload,
+    )
+
+
+def mock_tariff_list(
+    aioclient_mock: AiohttpClientMocker,
+    *,
+    gsp_group: str = "_A",
+    payload: Any | None = None,
+    status: int = 200,
+) -> None:
+    """Mock the supplier tariff list."""
+    aioclient_mock.get(
+        tariff_list_url(),
+        params={
+            "fuel_type": "E",
+            "gsp_group_id": gsp_group,
+            "metering_point_energy_flow": "I",
+        },
+        json=load_fixture("tariffs.json") if payload is None else payload,
+        status=status,
+    )
+
+
+def mock_tariff_detail(
+    aioclient_mock: AiohttpClientMocker,
+    tariff_id: str = "12750_A_DD_E",
+    *,
+    payload: Any | None = None,
+    status: int = 200,
+) -> None:
+    """Mock the supplier tariff detail."""
+    aioclient_mock.get(
+        tariff_detail_url(tariff_id),
+        json=payload if payload is not None else load_fixture("tariff_single.json"),
+        status=status,
+    )
+
+
+def entry_data(
+    *,
+    postcode: str = "NR1 1AA",
+    gsp_group: str = "_A",
+    tariff_id: str = "12750_A_DD_E",
+    tariff_name: str = "Longer Fix May28 v2",
+) -> dict[str, Any]:
+    """Return config entry data for a dummy-API tariff."""
+    return {
+        CONF_POSTCODE: postcode,
+        CONF_GSP_GROUP: gsp_group,
+        CONF_MPID: MPID,
+        CONF_SUPPLIER_NAME: "Sample Supplier - BGAS",
+        CONF_SUPPLIER_URL: SUPPLIER_URL,
+        CONF_TARIFF_ID: tariff_id,
+        CONF_TARIFF_NAME: tariff_name,
+        CONF_PAYMENT_METHOD: "direct_debit",
+    }
+
+
+def entry_unique_id(tariff_id: str = "12750_A_DD_E") -> str:
+    """Return the config entry unique id the flow would produce."""
+    return f"NR11AA|{MPID}|{tariff_id}"
+
+
+__all__ = [
+    "DOMAIN",
+    "FIXTURES",
+    "MPID",
+    "REGISTER_SUPPLIERS_URL",
+    "SUPPLIER_URL",
+    "entry_data",
+    "entry_unique_id",
+    "load_fixture",
+    "mock_register",
+    "mock_tariff_detail",
+    "mock_tariff_list",
+    "tariff_detail_url",
+    "tariff_list_url",
+]

@@ -1,0 +1,32 @@
+{
+  "name": "Longer Fix May28 v2",
+  "description": "Static single-rate tariff with rates fixed for 24 months",
+  "last_modified": "2026-05-10T00:00:00Z",
+  "metering_point_energy_flow": "I",
+  "valid_from": "2026-05-06T00:00:00Z",
+  "valid_to": "2026-05-10T00:00:00Z",
+  "sellable_from": "2026-05-06T00:00:00Z",
+  "sellable_to": "2026-05-10T00:00:00Z",
+  "tariff_type": "static",
+  "comments": "ELECTRICITYSTANDINGCHARGE",
+  "percentage_green": "N/A",
+  "payment_method": "direct_debit",
+  "gsp_group_id": "_A",
+  "fuel_type": "E",
+  "standing_charge": "0.51632",
+  "rates": [
+    {
+      "type_of_use": "all",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": "00:00:00",
+      "time_to": "23:59:59",
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": null,
+      "valid_to": null,
+      "unit_price": "0.24560"
+    }
+  ]
+}

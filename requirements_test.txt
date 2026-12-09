@@ -1,0 +1,6 @@
+# Runtime dependencies: none beyond what Home Assistant already ships
+# (stdlib + aiohttp, injected as Home Assistant's web session).
+#
+# Development / test dependencies:
+pytest-homeassistant-custom-component==0.13.375
+mypy>=1.19
