@@ -115,15 +115,15 @@
   "issues": {
     "tariff_withdrawn": {
       "title": "Tariff no longer published",
-      "description": "The tariff {tariff_name} ({tariff_id}) is no longer published by {supplier_name}. Reconfigure the entry to pick a current tariff."
+      "description": "The {supply} tariff {tariff_name} ({tariff_id}) is no longer published by {supplier_name}. Reconfigure the entry to pick a current tariff."
     },
     "supplier_unreachable": {
       "title": "Supplier endpoint unreachable",
-      "description": "The TI supplier endpoint for {supplier_name} could not be reached: {error}. The sensors will become available again when the endpoint recovers."
+      "description": "The TI supplier endpoint for {supplier_name} ({supply}) could not be reached: {error}. The sensors for that supply will become available again when the endpoint recovers."
     },
     "region_mismatch": {
       "title": "Tariff region mismatch",
-      "description": "The tariff {tariff_name} is published for region {tariff_region}, but this entry is configured for {configured_region}. Reconfigure the entry."
+      "description": "The {supply} tariff {tariff_name} is published for region {tariff_region}, but this entry is configured for {configured_region}. Reconfigure the entry."
     }
   },
   "entity": {
@@ -136,6 +136,21 @@
       },
       "export_unit_rate_electricity": {
         "name": "Electricity export unit rate"
+      },
+      "export_standing_charge_electricity": {
+        "name": "Electricity export standing charge"
+      },
+      "export_current_window_price_electricity": {
+        "name": "Electricity export current window price"
+      },
+      "export_next_window_price_electricity": {
+        "name": "Electricity export next window price"
+      },
+      "export_cheapest_window_today_electricity": {
+        "name": "Electricity export cheapest window today"
+      },
+      "export_current_window_end_electricity": {
+        "name": "Electricity export current window end"
       },
       "standing_charge_electricity": {
         "name": "Electricity standing charge"

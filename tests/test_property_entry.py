@@ -188,7 +188,7 @@ async def test_legacy_single_fuel_entry_loads_and_produces_entities(
     await hass.async_block_till_done()
 
     state = hass.states.get(
-        "sensor.sample_supplier_bgas_longer_fix_may28_v2_electricity_unit_rate"
+        "sensor.nr1_1aa_sample_supplier_bgas_electricity_unit_rate"
     )
     assert state is not None
     assert state.state == "0.25788"
@@ -212,11 +212,9 @@ async def test_coordinator_reads_unmigrated_flat_entry(
         cast(TiTariffsConfigEntry, entry),
         cast(TiTariffClient, object()),
     )
-    assert coordinator.mpid == MPID
-    assert coordinator.supplier_name == "Sample Supplier - BGAS"
-    assert coordinator.tariff_id == "12750_A_DD_E"
-    assert coordinator.fuel_type == FUEL_ELECTRICITY
     assert coordinator.supplies == [supply_data()]
+    assert coordinator.tariff_for((FUEL_ELECTRICITY, ENERGY_FLOW_IMPORT)) is None
+    assert not coordinator.is_supply_available((FUEL_ELECTRICITY, ENERGY_FLOW_IMPORT))
 
 
 async def test_coordinator_rejects_entry_without_supplies(

@@ -99,6 +99,73 @@ def fuel_slug(fuel_type: str) -> str:
     return fuel_name(fuel_type).lower()
 
 
+#: Stable per-supply key inside one entry: (fuel_type, energy_flow), for
+#: example ("E", "I") for electricity import. An entry holds at most one
+#: supply per fuel/flow pair, so the pair identifies a supply.
+SupplyKey = tuple[str, str]
+
+
+def supply_key(supply: Mapping[str, Any]) -> SupplyKey:
+    """Return the stable key for one supply dict: (fuel_type, energy_flow)."""
+    return (
+        str(supply.get(CONF_FUEL_TYPE, FUEL_ELECTRICITY)),
+        str(supply.get(CONF_ENERGY_FLOW, ENERGY_FLOW_IMPORT)),
+    )
+
+
+def _flow_word(energy_flow: str) -> str:
+    """Return the lowercase word for an energy-flow code."""
+    if energy_flow == ENERGY_FLOW_EXPORT:
+        return "export"
+    if energy_flow == ENERGY_FLOW_IMPORT:
+        return "import"
+    return energy_flow.lower()
+
+
+def supply_slug(key: SupplyKey) -> str:
+    """Return the slug for one supply, for example electricity_import."""
+    return f"{fuel_slug(key[0])}_{_flow_word(key[1])}"
+
+
+def supply_label(key: SupplyKey) -> str:
+    """Return the display label for one supply, for example Electricity import."""
+    return f"{fuel_name(key[0])} {_flow_word(key[1])}"
+
+
+def supply_unique_id(entry_id: str, key: SupplyKey, role: str) -> str:
+    """Return the unique id for one sensor of one supply.
+
+    The fuel and flow are part of the id, so supplies that share a tariff
+    name still get distinct entities.
+    """
+    return f"{entry_id}_{supply_slug(key)}_{role}"
+
+
+def _deduplicated_values(supplies: Sequence[Mapping[str, Any]], conf_key: str) -> list[str]:
+    """Return the non-empty values of one supply key, deduplicated in order."""
+    values: list[str] = []
+    for supply in supplies:
+        value = str(supply.get(conf_key, ""))
+        if value and value not in values:
+            values.append(value)
+    return values
+
+
+def supplier_names(supplies: Sequence[Mapping[str, Any]]) -> list[str]:
+    """Return the deduplicated supplier names held by an entry's supplies."""
+    return _deduplicated_values(supplies, CONF_SUPPLIER_NAME)
+
+
+def tariff_names(supplies: Sequence[Mapping[str, Any]]) -> list[str]:
+    """Return the deduplicated tariff names held by an entry's supplies."""
+    return _deduplicated_values(supplies, CONF_TARIFF_NAME)
+
+
+def tariff_ids(supplies: Sequence[Mapping[str, Any]]) -> list[str]:
+    """Return the deduplicated tariff ids held by an entry's supplies."""
+    return _deduplicated_values(supplies, CONF_TARIFF_ID)
+
+
 def build_supply(
     *,
     fuel_type: str,
@@ -172,9 +239,4 @@ def entry_supplies(data: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 def entry_title(postcode: str, supplies: Sequence[Mapping[str, Any]]) -> str:
     """Return the entry title: postcode, then deduplicated supplier names."""
-    names: list[str] = []
-    for supply in supplies:
-        name = str(supply.get(CONF_SUPPLIER_NAME, ""))
-        if name and name not in names:
-            names.append(name)
-    return f"{postcode} \u2014 {', '.join(names)}"
+    return f"{postcode} \u2014 {', '.join(supplier_names(supplies))}"

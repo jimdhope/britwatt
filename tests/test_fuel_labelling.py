@@ -133,12 +133,12 @@ async def test_same_tariff_name_gas_and_electricity_are_distinguishable(
 
     expected: dict[str, dict[str, str]] = {
         "entry_fuel_electricity": {
-            "unit_rate": "Electricity unit rate",
-            "standing_charge": "Electricity standing charge",
+            "electricity_import_unit_rate": "Electricity unit rate",
+            "electricity_import_standing_charge": "Electricity standing charge",
         },
         "entry_fuel_gas": {
-            "unit_rate": "Gas unit rate",
-            "standing_charge": "Gas standing charge",
+            "gas_import_unit_rate": "Gas unit rate",
+            "gas_import_standing_charge": "Gas standing charge",
         },
     }
     entries = {
@@ -156,27 +156,25 @@ async def test_same_tariff_name_gas_and_electricity_are_distinguishable(
     # No two of the four entities share an entity id.
     assert len(entity_ids) == 4
 
-    assert _registry_entry(hass, electricity, "unit_rate").entity_id == (
-        "sensor.sample_supplier_bgas_ev_power_jun27_v1_electricity_"
+    assert _registry_entry(hass, electricity, "electricity_import_unit_rate").entity_id == (
+        "sensor.nr1_1aa_sample_supplier_bgas_electricity_"
         "unit_rate"
     )
-    assert _registry_entry(hass, gas, "unit_rate").entity_id == (
-        "sensor.sample_supplier_bgas_ev_power_jun27_v1_gas_unit_rate"
+    assert _registry_entry(hass, gas, "gas_import_unit_rate").entity_id == (
+        "sensor.nr1_1aa_sample_supplier_bgas_gas_unit_rate"
     )
-    assert _registry_entry(hass, electricity, "standing_charge").entity_id == (
-        "sensor.sample_supplier_bgas_ev_power_jun27_v1_electricity_"
+    assert _registry_entry(hass, electricity, "electricity_import_standing_charge").entity_id == (
+        "sensor.nr1_1aa_sample_supplier_bgas_electricity_"
         "standing_charge"
     )
-    assert _registry_entry(hass, gas, "standing_charge").entity_id == (
-        "sensor.sample_supplier_bgas_ev_power_jun27_v1_gas_standing_charge"
+    assert _registry_entry(hass, gas, "gas_import_standing_charge").entity_id == (
+        "sensor.nr1_1aa_sample_supplier_bgas_gas_standing_charge"
     )
 
     # One device per property: device names carry no fuel suffix, so the
     # two legacy entries share a device name and are told apart by their
     # entity names.
-    assert _device_name(hass, electricity) == (
-        "Sample Supplier - BGAS EV Power Jun27 v1"
-    )
+    assert _device_name(hass, electricity) == "NR1 1AA \u2014 Sample Supplier - BGAS"
     assert _device_name(hass, gas) == _device_name(hass, electricity)
 
 
@@ -220,7 +218,8 @@ async def test_dynamic_entity_names_carry_fuel_for_both_fuels(
     entity_ids: set[str] = set()
     for entry, fuel_type, fuel_label in cases:
         for suffix, role_label in role_labels.items():
-            registry_entry = _registry_entry(hass, entry, suffix)
+            unique_suffix = f"{fuel_slug(fuel_type)}_import_{suffix}"
+            registry_entry = _registry_entry(hass, entry, unique_suffix)
             assert registry_entry.original_name == f"{fuel_label} {role_label}"
             assert registry_entry.translation_key == f"{suffix}_{fuel_slug(fuel_type)}"
             assert registry_entry.has_entity_name
@@ -243,11 +242,11 @@ async def test_export_entity_name_carries_electricity(
         energy_flow=ENERGY_FLOW_EXPORT,
     )
 
-    registry_entry = _registry_entry(hass, entry, "export_unit_rate")
+    registry_entry = _registry_entry(hass, entry, "electricity_export_unit_rate")
     assert registry_entry.original_name == "Electricity export unit rate"
     assert registry_entry.translation_key == "export_unit_rate_electricity"
     assert registry_entry.entity_id == (
-        "sensor.sample_supplier_bgas_export_tariff_dummy_electricity_"
+        "sensor.nr1_1aa_sample_supplier_bgas_electricity_"
         "export_unit_rate"
     )
-    assert _device_name(hass, entry) == "Sample Supplier - BGAS Export Tariff Dummy"
+    assert _device_name(hass, entry) == "NR1 1AA \u2014 Sample Supplier - BGAS"

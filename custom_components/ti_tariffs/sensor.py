@@ -1,4 +1,4 @@
-"""Sensors for a TI tariff."""
+"""Sensors for a TI property entry, created per supply."""
 
 from __future__ import annotations
 
@@ -13,14 +13,19 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_GSP_GROUP,
+    CONF_MPID,
+    CONF_PAYMENT_METHOD,
     CONF_POSTCODE,
-    ENERGY_FLOW_EXPORT,
+    CONF_SUPPLIER_NAME,
+    CONF_TARIFF_ID,
+    CONF_TARIFF_NAME,
+    CONF_TARIFF_TYPE,
     FUEL_ELECTRICITY,
     FUEL_GAS,
     TARIFF_TYPE_DYNAMIC,
     UNIT_GBP_PER_DAY,
     UNIT_GBP_PER_KWH,
-    fuel_slug,
+    supply_unique_id,
 )
 from .coordinator import TiTariffCoordinator
 from .entity import TiTariffEntity
@@ -34,7 +39,7 @@ if TYPE_CHECKING:
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
     from . import TiTariffsConfigEntry
-    from .api import TariffRate
+    from .api import Tariff, TariffRate
 
 #: TI publishes five-decimal prices; keep the same precision after adding VAT.
 _PRICE_QUANTUM = Decimal("0.00001")
@@ -46,21 +51,19 @@ async def async_setup_entry(
     entry: TiTariffsConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up tariff sensors."""
+    """Set up tariff sensors for every supply held by the entry."""
     coordinator = entry.runtime_data
-    entities: list[SensorEntity] = [
-        TiUnitRateSensor(coordinator),
-        TiStandingChargeSensor(coordinator),
-    ]
-    if coordinator.tariff_type == TARIFF_TYPE_DYNAMIC:
-        entities.extend(
-            [
-                TiCurrentWindowPriceSensor(coordinator),
-                TiNextWindowPriceSensor(coordinator),
-                TiCheapestWindowTodaySensor(coordinator),
-                TiCurrentWindowEndSensor(coordinator),
-            ]
-        )
+    entities: list[SensorEntity] = []
+    for supply in coordinator.supplies:
+        entities.append(TiUnitRateSensor(coordinator, supply))
+        entities.append(TiStandingChargeSensor(coordinator, supply))
+        if str(supply.get(CONF_TARIFF_TYPE, "")) == TARIFF_TYPE_DYNAMIC:
+            entities.extend([
+                TiCurrentWindowPriceSensor(coordinator, supply),
+                TiNextWindowPriceSensor(coordinator, supply),
+                TiCheapestWindowTodaySensor(coordinator, supply),
+                TiCurrentWindowEndSensor(coordinator, supply),
+            ])
     async_add_entities(entities)
 
 
@@ -70,25 +73,34 @@ def _rate_price(rate: TariffRate, vat_rate: float) -> float:
 
 
 class TiBaseRateSensor(TiTariffEntity, SensorEntity):
-    """Shared base for rate sensors."""
+    """Shared base for rate sensors of one supply."""
 
     _attr_device_class = SensorDeviceClass.MONETARY
     _attr_native_unit_of_measurement = UNIT_GBP_PER_KWH
     _attr_suggested_display_precision = 5
 
-    def __init__(self, coordinator: TiTariffCoordinator) -> None:
-        """Initialise the sensor."""
-        super().__init__(coordinator)
+    def __init__(
+        self, coordinator: TiTariffCoordinator, supply: dict[str, Any]
+    ) -> None:
+        """Initialise the sensor for one supply."""
+        super().__init__(coordinator, supply)
         self._unsub_scheduled: CALLBACK_TYPE | None = None
 
     @property
+    def _tariff(self) -> Tariff | None:
+        """Return this supply's fetched tariff, or None when unavailable."""
+        return self.coordinator.tariff_for(self._supply_key)
+
+    @property
     def _current_rate(self) -> TariffRate | None:
-        return self.coordinator.data.select_rate(dt_util.now())
+        tariff = self._tariff
+        return tariff.select_rate(dt_util.now()) if tariff is not None else None
 
     @callback
     def _schedule_next_boundary(self) -> None:
         self._cancel_scheduled()
-        next_change = self.coordinator.data.next_rate_change(dt_util.now())
+        tariff = self._tariff
+        next_change = tariff.next_rate_change(dt_util.now()) if tariff is not None else None
         if next_change is None:
             return
         self._unsub_scheduled = async_track_point_in_time(
@@ -124,31 +136,29 @@ class TiBaseRateSensor(TiTariffEntity, SensorEntity):
         self._schedule_next_boundary()
 
     def _base_attributes(self, rate: TariffRate | None) -> dict[str, Any]:
-        tariff = self.coordinator.data
+        tariff = self._tariff
+        fuel_type = self._supply_key[0]
+        fuel_label = "electricity" if fuel_type == FUEL_ELECTRICITY else "gas" if fuel_type == FUEL_GAS else fuel_type
+        tariff_type = tariff.tariff_type if tariff is not None else str(self._supply.get(CONF_TARIFF_TYPE, ""))
+        payment_method = (tariff.payment_method if tariff is not None else None) or self._supply.get(CONF_PAYMENT_METHOD)
         attributes: dict[str, Any] = {
-            "tariff_id": tariff.tariff_id,
-            "tariff_name": tariff.name,
-            "description": tariff.description,
-            "supplier": self.coordinator.supplier_name,
-            "supplier_mpid": self.coordinator.mpid,
+            "tariff_id": tariff.tariff_id if tariff is not None else str(self._supply[CONF_TARIFF_ID]),
+            "tariff_name": tariff.name if tariff is not None else str(self._supply[CONF_TARIFF_NAME]),
+            "description": tariff.description if tariff is not None else "",
+            "supplier": str(self._supply[CONF_SUPPLIER_NAME]),
+            "supplier_mpid": str(self._supply[CONF_MPID]),
             "postcode": self.coordinator.config_entry.data[CONF_POSTCODE],
             "gsp_group_id": self.coordinator.config_entry.data[CONF_GSP_GROUP],
             "region": self.coordinator.region_label,
-            "fuel_type": (
-                "electricity"
-                if tariff.fuel_type == FUEL_ELECTRICITY
-                else "gas" if tariff.fuel_type == FUEL_GAS else tariff.fuel_type
-            ),
-            "energy_flow": tariff.energy_flow,
-            "tariff_type": tariff.tariff_type,
-            "payment_method": tariff.payment_method or self.coordinator.payment_method,
+            "fuel_type": fuel_label,
+            "energy_flow": self._supply_key[1],
+            "tariff_type": tariff_type,
+            "payment_method": payment_method,
             "vat_rate": self.coordinator.vat_rate,
-            "valid_from": tariff.valid_from.isoformat() if tariff.valid_from else None,
-            "valid_to": tariff.valid_to.isoformat() if tariff.valid_to else None,
-            "last_modified": (
-                tariff.last_modified.isoformat() if tariff.last_modified else None
-            ),
-            "percentage_green": tariff.percentage_green,
+            "valid_from": tariff.valid_from.isoformat() if tariff is not None and tariff.valid_from else None,
+            "valid_to": tariff.valid_to.isoformat() if tariff is not None and tariff.valid_to else None,
+            "last_modified": tariff.last_modified.isoformat() if tariff is not None and tariff.last_modified else None,
+            "percentage_green": tariff.percentage_green if tariff is not None else None,
         }
         if rate is not None:
             attributes["price_ex_vat"] = float(rate.unit_price)
@@ -163,22 +173,17 @@ class TiBaseRateSensor(TiTariffEntity, SensorEntity):
 
 
 class TiUnitRateSensor(TiBaseRateSensor):
-    """Current unit price in GBP per kWh, including VAT."""
+    """Current unit price in GBP per kWh, including VAT, for one supply."""
 
-    def __init__(self, coordinator: TiTariffCoordinator) -> None:
-        """Initialise the sensor."""
-        super().__init__(coordinator)
-        energy_flow = coordinator.energy_flow
-        # Translation keys carry the fuel (for example unit_rate_gas) so the
-        # entity name says which fuel's price it shows. Unique IDs are the
-        # entry id plus the role.
-        fuel_suffix = fuel_slug(coordinator.fuel_type)
-        if energy_flow == ENERGY_FLOW_EXPORT:
-            self._attr_translation_key = f"export_unit_rate_{fuel_suffix}"
-            self._attr_unique_id = f"{coordinator.config_entry.entry_id}_export_unit_rate"
-        else:
-            self._attr_translation_key = f"unit_rate_{fuel_suffix}"
-            self._attr_unique_id = f"{coordinator.config_entry.entry_id}_unit_rate"
+    def __init__(
+        self, coordinator: TiTariffCoordinator, supply: dict[str, Any]
+    ) -> None:
+        """Initialise the sensor; the export supply uses the export key."""
+        super().__init__(coordinator, supply)
+        self._attr_translation_key = self._translation_key_for("unit_rate")
+        self._attr_unique_id = supply_unique_id(
+            coordinator.config_entry.entry_id, self._supply_key, "unit_rate"
+        )
 
     @property
     @override
@@ -197,25 +202,33 @@ class TiUnitRateSensor(TiBaseRateSensor):
 
 
 class TiStandingChargeSensor(TiTariffEntity, SensorEntity):
-    """Daily standing charge in GBP/day, including VAT."""
+    """Daily standing charge in GBP/day, including VAT, for one supply."""
 
     _attr_device_class = SensorDeviceClass.MONETARY
     _attr_native_unit_of_measurement = UNIT_GBP_PER_DAY
     _attr_suggested_display_precision = 5
 
-    def __init__(self, coordinator: TiTariffCoordinator) -> None:
-        """Initialise the sensor."""
-        super().__init__(coordinator)
-        self._attr_translation_key = (
-            f"standing_charge_{fuel_slug(coordinator.fuel_type)}"
+    def __init__(
+        self, coordinator: TiTariffCoordinator, supply: dict[str, Any]
+    ) -> None:
+        """Initialise the sensor for one supply."""
+        super().__init__(coordinator, supply)
+        self._attr_translation_key = self._translation_key_for("standing_charge")
+        self._attr_unique_id = supply_unique_id(
+            coordinator.config_entry.entry_id, self._supply_key, "standing_charge"
         )
-        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_standing_charge"
+
+    @property
+    def _tariff(self) -> Tariff | None:
+        """Return this supply's fetched tariff, or None when unavailable."""
+        return self.coordinator.tariff_for(self._supply_key)
 
     @property
     @override
     def native_value(self) -> float | None:
         """Return the standing charge including VAT."""
-        charge = self.coordinator.data.standing_charge
+        tariff = self._tariff
+        charge = tariff.standing_charge if tariff is not None else None
         if charge is None:
             return None
         vat_multiplier = Decimal(1) + Decimal(str(self.coordinator.vat_rate))
@@ -225,30 +238,29 @@ class TiStandingChargeSensor(TiTariffEntity, SensorEntity):
     @override
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return standing charge details."""
-        tariff = self.coordinator.data
+        tariff = self._tariff
+        charge = tariff.standing_charge if tariff is not None else None
         return {
-            "tariff_id": tariff.tariff_id,
-            "tariff_name": tariff.name,
-            "supplier": self.coordinator.supplier_name,
+            "tariff_id": tariff.tariff_id if tariff is not None else str(self._supply[CONF_TARIFF_ID]),
+            "tariff_name": tariff.name if tariff is not None else str(self._supply[CONF_TARIFF_NAME]),
+            "supplier": str(self._supply[CONF_SUPPLIER_NAME]),
             "vat_rate": self.coordinator.vat_rate,
-            "standing_charge_ex_vat": (
-                float(tariff.standing_charge)
-                if tariff.standing_charge is not None
-                else None
-            ),
+            "standing_charge_ex_vat": float(charge) if charge is not None else None,
         }
 
 
 class TiCurrentWindowPriceSensor(TiBaseRateSensor):
     """Current dynamic window price (explicit entity for automations)."""
 
-    def __init__(self, coordinator: TiTariffCoordinator) -> None:
-        """Initialise the sensor."""
-        super().__init__(coordinator)
-        self._attr_translation_key = (
-            f"current_window_price_{fuel_slug(coordinator.fuel_type)}"
+    def __init__(
+        self, coordinator: TiTariffCoordinator, supply: dict[str, Any]
+    ) -> None:
+        """Initialise the sensor for one dynamic supply."""
+        super().__init__(coordinator, supply)
+        self._attr_translation_key = self._translation_key_for("current_window_price")
+        self._attr_unique_id = supply_unique_id(
+            coordinator.config_entry.entry_id, self._supply_key, "current_window_price"
         )
-        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_current_window_price"
 
     @property
     @override
@@ -268,17 +280,20 @@ class TiCurrentWindowPriceSensor(TiBaseRateSensor):
 class TiNextWindowPriceSensor(TiBaseRateSensor):
     """Next dynamic window price."""
 
-    def __init__(self, coordinator: TiTariffCoordinator) -> None:
-        """Initialise the sensor."""
-        super().__init__(coordinator)
-        self._attr_translation_key = (
-            f"next_window_price_{fuel_slug(coordinator.fuel_type)}"
+    def __init__(
+        self, coordinator: TiTariffCoordinator, supply: dict[str, Any]
+    ) -> None:
+        """Initialise the sensor for one dynamic supply."""
+        super().__init__(coordinator, supply)
+        self._attr_translation_key = self._translation_key_for("next_window_price")
+        self._attr_unique_id = supply_unique_id(
+            coordinator.config_entry.entry_id, self._supply_key, "next_window_price"
         )
-        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_next_window_price"
 
     @property
     def _next_rate(self) -> TariffRate | None:
-        return self.coordinator.data.next_rate(dt_util.now())
+        tariff = self._tariff
+        return tariff.next_rate(dt_util.now()) if tariff is not None else None
 
     @property
     @override
@@ -298,17 +313,20 @@ class TiNextWindowPriceSensor(TiBaseRateSensor):
 class TiCheapestWindowTodaySensor(TiBaseRateSensor):
     """Cheapest dynamic window for the current local day."""
 
-    def __init__(self, coordinator: TiTariffCoordinator) -> None:
-        """Initialise the sensor."""
-        super().__init__(coordinator)
-        self._attr_translation_key = (
-            f"cheapest_window_today_{fuel_slug(coordinator.fuel_type)}"
+    def __init__(
+        self, coordinator: TiTariffCoordinator, supply: dict[str, Any]
+    ) -> None:
+        """Initialise the sensor for one dynamic supply."""
+        super().__init__(coordinator, supply)
+        self._attr_translation_key = self._translation_key_for("cheapest_window_today")
+        self._attr_unique_id = supply_unique_id(
+            coordinator.config_entry.entry_id, self._supply_key, "cheapest_window_today"
         )
-        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_cheapest_window_today"
 
     @property
     def _cheapest_rate(self) -> TariffRate | None:
-        return self.coordinator.data.cheapest_rate_today(dt_util.now())
+        tariff = self._tariff
+        return tariff.cheapest_rate_today(dt_util.now()) if tariff is not None else None
 
     @property
     @override
@@ -334,13 +352,15 @@ class TiCurrentWindowEndSensor(TiBaseRateSensor):
     _attr_native_unit_of_measurement = None  # type: ignore[assignment]
     _attr_suggested_display_precision = None  # type: ignore[assignment]
 
-    def __init__(self, coordinator: TiTariffCoordinator) -> None:
-        """Initialise the sensor."""
-        super().__init__(coordinator)
-        self._attr_translation_key = (
-            f"current_window_end_{fuel_slug(coordinator.fuel_type)}"
+    def __init__(
+        self, coordinator: TiTariffCoordinator, supply: dict[str, Any]
+    ) -> None:
+        """Initialise the sensor for one dynamic supply."""
+        super().__init__(coordinator, supply)
+        self._attr_translation_key = self._translation_key_for("current_window_end")
+        self._attr_unique_id = supply_unique_id(
+            coordinator.config_entry.entry_id, self._supply_key, "current_window_end"
         )
-        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_current_window_end"
 
     @property
     @override

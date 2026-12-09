@@ -10,6 +10,21 @@
       "export_unit_rate_electricity": {
         "default": "mdi:cash-plus"
       },
+      "export_standing_charge_electricity": {
+        "default": "mdi:calendar-today"
+      },
+      "export_current_window_price_electricity": {
+        "default": "mdi:cash-clock"
+      },
+      "export_next_window_price_electricity": {
+        "default": "mdi:cash-clock-outline"
+      },
+      "export_cheapest_window_today_electricity": {
+        "default": "mdi:timeline-clock-outline"
+      },
+      "export_current_window_end_electricity": {
+        "default": "mdi:timer-outline"
+      },
       "standing_charge_electricity": {
         "default": "mdi:calendar-today"
       },

@@ -103,7 +103,7 @@ async def test_region_mismatch_raises_an_issue(hass: HomeAssistant) -> None:
 
     issues = ir.async_get(hass).issues
     assert any(
-        issue[1] == f"{entry.entry_id}_{ISSUE_REGION_MISMATCH}" for issue in issues
+        issue[1] == f"{entry.entry_id}_electricity_import_{ISSUE_REGION_MISMATCH}" for issue in issues
     )
 
 
@@ -115,7 +115,7 @@ async def test_withdrawn_and_unreachable_issues_are_created(
     with pytest.raises(UpdateFailed):
         await withdrawn._async_update_data()
     assert any(
-        issue[1] == f"{entry.entry_id}_{ISSUE_TARIFF_WITHDRAWN}"
+        issue[1] == f"{entry.entry_id}_electricity_import_{ISSUE_TARIFF_WITHDRAWN}"
         for issue in ir.async_get(hass).issues
     )
 
@@ -123,6 +123,6 @@ async def test_withdrawn_and_unreachable_issues_are_created(
     with pytest.raises(UpdateFailed):
         await unreachable._async_update_data()
     assert any(
-        issue[1] == f"{entry.entry_id}_{ISSUE_SUPPLIER_UNREACHABLE}"
+        issue[1] == f"{entry.entry_id}_electricity_import_{ISSUE_SUPPLIER_UNREACHABLE}"
         for issue in ir.async_get(hass).issues
     )

@@ -54,7 +54,7 @@ async def _setup_entry(
     await hass.async_block_till_done()
 
     entity_id = er.async_get(hass).async_get_entity_id(
-        "sensor", DOMAIN, f"{entry.entry_id}_unit_rate"
+        "sensor", DOMAIN, f"{entry.entry_id}_electricity_import_unit_rate"
     )
     assert entity_id is not None
     return entry, entity_id
@@ -93,13 +93,13 @@ async def test_entity_and_device_registry(
 
     entity_entry = er.async_get(hass).async_get(entity_id)
     assert entity_entry is not None
-    assert entity_entry.unique_id == "entry_test_unit_rate"
+    assert entity_entry.unique_id == "entry_test_electricity_import_unit_rate"
     assert entity_entry.has_entity_name
     assert entity_entry.device_id is not None
     assert entity_entry.original_name == "Electricity unit rate"
     assert entity_entry.translation_key == "unit_rate_electricity"
     assert entity_entry.entity_id == (
-        "sensor.sample_supplier_bgas_longer_fix_may28_v2_electricity_"
+        "sensor.nr1_1aa_sample_supplier_bgas_electricity_"
         "unit_rate"
     )
 
@@ -107,7 +107,7 @@ async def test_entity_and_device_registry(
         (DOMAIN, entry.entry_id), entry.entry_id
     )
     assert device is not None
-    assert device.name == "Sample Supplier - BGAS Longer Fix May28 v2"
+    assert device.name == "NR1 1AA \u2014 Sample Supplier - BGAS"
     assert device.manufacturer == "Sample Supplier - BGAS"
     assert device.model == "Longer Fix May28 v2"
     assert device.serial_number == "12750_A_DD_E"

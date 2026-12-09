@@ -85,7 +85,7 @@ async def test_standing_charge_sensor(
 ) -> None:
     """Standing charge is exposed as its own sensor with VAT."""
     await _setup(hass, aioclient_mock, tariff_id="12750_A_DD_E", fixture="tariff_single.json")
-    state = hass.states.get("sensor.sample_supplier_bgas_longer_fix_may28_v2_electricity_standing_charge")
+    state = hass.states.get("sensor.nr1_1aa_sample_supplier_bgas_electricity_standing_charge")
     assert state is not None
     # 0.51632 * 1.05 = 0.542136 -> quantized 0.54214
     assert float(state.state) == pytest.approx(0.54214, abs=0.00001)
@@ -106,7 +106,7 @@ async def test_export_tariff_creates_export_unit_rate(
         energy_flow=ENERGY_FLOW_EXPORT,
     )
     # export sensor uses export translation key/unique id
-    state = hass.states.get("sensor.sample_supplier_bgas_export_tariff_dummy_electricity_export_unit_rate")
+    state = hass.states.get("sensor.nr1_1aa_sample_supplier_bgas_electricity_export_unit_rate")
     assert state is not None
     assert float(state.state) == pytest.approx(0.1575, abs=0.00001)  # 0.15 * 1.05
     assert state.attributes["energy_flow"] == "E"
@@ -124,11 +124,11 @@ async def test_gas_tariff_sensor(
         fixture="tariff_gas.json",
         fuel_type=FUEL_GAS,
     )
-    rate = hass.states.get("sensor.sample_supplier_bgas_ev_power_jun27_v1_gas_unit_rate")
+    rate = hass.states.get("sensor.nr1_1aa_sample_supplier_bgas_gas_unit_rate")
     assert rate is not None
     assert float(rate.state) == pytest.approx(0.0699195, abs=0.00001)  # 0.06659*1.05
     assert rate.attributes["fuel_type"] == "gas"
-    standing = hass.states.get("sensor.sample_supplier_bgas_ev_power_jun27_v1_gas_standing_charge")
+    standing = hass.states.get("sensor.nr1_1aa_sample_supplier_bgas_gas_standing_charge")
     assert standing is not None
     assert float(standing.state) == pytest.approx(0.2581005, abs=0.0001)
 
@@ -149,30 +149,30 @@ async def test_dynamic_tariff_sensors(
         tariff_type=TARIFF_TYPE_DYNAMIC,
     )
 
-    unit = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_electricity_unit_rate")
+    unit = hass.states.get("sensor.nr1_1aa_sample_supplier_bgas_electricity_unit_rate")
     assert unit is not None
     # 01:00-01:30 price 0.65142 * 1.05 = 0.683991
     assert float(unit.state) == pytest.approx(0.68399, abs=0.0001)
     assert unit.attributes["tariff_type"] == "dynamic"
     assert unit.attributes["window_end"] == "2026-07-31T01:30:00+00:00"
 
-    nxt = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_electricity_next_window_price")
+    nxt = hass.states.get("sensor.nr1_1aa_sample_supplier_bgas_electricity_next_window_price")
     assert nxt is not None
     # next is 01:30-02:00 0.36236
     assert float(nxt.state) == pytest.approx(0.38048, abs=0.0001)
     assert nxt.attributes["window_start"] == "2026-07-31T01:30:00+00:00"
 
-    cheapest = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_electricity_cheapest_window_today")
+    cheapest = hass.states.get("sensor.nr1_1aa_sample_supplier_bgas_electricity_cheapest_window_today")
     assert cheapest is not None
     # cheapest is -0.04720 at 06:00
     assert float(cheapest.state) == pytest.approx(-0.04956, abs=0.0001)
     assert cheapest.attributes["window_start"] == "2026-07-31T06:00:00+00:00"
 
-    current = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_electricity_current_window_price")
+    current = hass.states.get("sensor.nr1_1aa_sample_supplier_bgas_electricity_current_window_price")
     assert current is not None
     assert float(current.state) == pytest.approx(0.68399, abs=0.0001)
 
-    end = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_electricity_current_window_end")
+    end = hass.states.get("sensor.nr1_1aa_sample_supplier_bgas_electricity_current_window_end")
     assert end is not None
     assert end.state.startswith("2026-07-31T01:30:00")
 
@@ -180,7 +180,7 @@ async def test_dynamic_tariff_sensors(
     freezer.move_to(datetime(2026, 7, 31, 1, 30, 1, tzinfo=UTC))
     async_fire_time_changed(hass, datetime(2026, 7, 31, 1, 30, 1, tzinfo=UTC))
     await hass.async_block_till_done()
-    unit = hass.states.get("sensor.sample_supplier_bgas_dynamic_test_v1_electricity_unit_rate")
+    unit = hass.states.get("sensor.nr1_1aa_sample_supplier_bgas_electricity_unit_rate")
     assert unit is not None
     assert float(unit.state) == pytest.approx(0.38048, abs=0.0001)  # 0.36236*1.05
 
@@ -198,7 +198,7 @@ async def test_vat_options_flow(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
 
-    state = hass.states.get("sensor.sample_supplier_bgas_longer_fix_may28_v2_electricity_unit_rate")
+    state = hass.states.get("sensor.nr1_1aa_sample_supplier_bgas_electricity_unit_rate")
     assert state is not None
     # 0.24560 * 1.2 = 0.29472
     assert float(state.state) == pytest.approx(0.29472, abs=0.00001)
@@ -282,7 +282,8 @@ async def test_diagnostics_redacts_postcode(
     entry = await _setup(hass, aioclient_mock, tariff_id="12750_A_DD_E", fixture="tariff_single.json")
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert diag["entry"]["data"][CONF_POSTCODE] == "**REDACTED**"
-    assert diag["tariff"]["tariff_id"] == "12750_A_DD_E"
+    assert diag["tariffs"][0]["tariff_id"] == "12750_A_DD_E"
+    assert diag["tariffs"][0]["supply"] == "electricity_import"
     assert "NR1 1AA" not in str(diag)
 
 
@@ -297,7 +298,7 @@ async def test_repair_issue_on_withdrawn_tariff(
     await hass.async_block_till_done()
 
     issues = ir.async_get(hass).issues
-    assert any(i[1] == f"{entry.entry_id}_tariff_withdrawn" for i in issues)
+    assert any(i[1] == f"{entry.entry_id}_electricity_import_tariff_withdrawn" for i in issues)
 
 
 async def test_repair_issue_on_unreachable_supplier(
@@ -311,4 +312,4 @@ async def test_repair_issue_on_unreachable_supplier(
     await hass.async_block_till_done()
 
     issues = ir.async_get(hass).issues
-    assert any(i[1] == f"{entry.entry_id}_supplier_unreachable" for i in issues)
+    assert any(i[1] == f"{entry.entry_id}_electricity_import_supplier_unreachable" for i in issues)

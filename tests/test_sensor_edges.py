@@ -63,7 +63,7 @@ def _state(hass: HomeAssistant, entry: MockConfigEntry, suffix: str) -> str:
     from homeassistant.helpers import entity_registry as er
 
     entity_id = er.async_get(hass).async_get_entity_id(
-        "sensor", DOMAIN, f"{entry.entry_id}_{suffix}"
+        "sensor", DOMAIN, f"{entry.entry_id}_electricity_import_{suffix}"
     )
     assert entity_id is not None
     state = hass.states.get(entity_id)

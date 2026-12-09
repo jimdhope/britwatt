@@ -27,10 +27,17 @@ All notable user-visible changes to BritWatt, the Tariff Interoperability
   suggested entity ids for new entries include the fuel too. Device names
   no longer carry a fuel suffix: there is one device per property entry.
 - Existing entries pick up the new entity names automatically on upgrade
-  (entity names come from translations, and unique ids are unchanged, so
-  your Energy Dashboard and automation references keep working with the
-  same entity ids). Entries from 0.1.x are migrated to the new data shape
-  automatically and keep working as single-supply entries.
+  (entity names come from translations). Unique ids now include the fuel
+  and flow (for example `electricity_import` or `gas_import`), so entities
+  are recreated on upgrade from 0.1.x and you may need to re-select the
+  price entity in the Energy Dashboard. Entries from 0.1.x are migrated to
+  the new data shape automatically and keep working as single-supply
+  entries.
+- An entry polls every supply it holds: hourly when any supply is dynamic,
+  otherwise every six hours. If one supply's endpoint fails or its tariff
+  is withdrawn, only that supply's entities become unavailable and a repair
+  issue names the affected supply; the other supplies in the entry stay
+  live, and the issue is cleared when the supply recovers.
 
 ## 0.1.1 — 9 Dec 2026
 
