@@ -1,4 +1,13 @@
-# Tariff Interoperability (TI) for Home Assistant
+<p align="center">
+  <img src="brand/logo.png" alt="BritWatt logo" width="200">
+</p>
+
+# BritWatt
+
+**Tariff Interoperability (TI) for Home Assistant.**
+
+[![CI](https://github.com/jimdhope/britwatt/actions/workflows/ci.yml/badge.svg)](https://github.com/jimdhope/britwatt/actions/workflows/ci.yml)
+[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
 
 A Home Assistant custom integration that reads standardised tariff data from
 the RECCo **Tariff Interoperability (TI) Phase 1a** APIs and exposes the
@@ -11,11 +20,11 @@ RECCo TI Supplier Register, and each supplier publishes its tariffs through
 the same standard API. There is no per-supplier integration, no account and no
 API key.
 
-> **Status.** Step 3 quality pass: tests at 100% per module, strict mypy clean,
-> entity icons and translations complete, and these user docs written. HACS
-> packaging and brand assets are step 4. Live supplier data does not exist
-> until **18 February 2027**, so everything is built and verified against the
-> dummy TI test APIs.
+> **Status.** Version 0.1.0, published as a public GitHub repository with
+> CI (tests, strict mypy, hassfest and HACS validation). Add it in HACS as a
+> custom repository (see *Installation*); it is not in the HACS default store
+> yet. Live supplier data does not exist until **18 February 2027**, so
+> everything is built and verified against the dummy TI test APIs.
 
 ---
 
@@ -116,16 +125,30 @@ Dashboard; it does not read your meter itself.
 - Optional: an Energy Dashboard with a grid consumption and/or return-to-grid
   energy sensor.
 
-### Install the files
+### Install with HACS (custom repository)
 
-HACS publishing is step 4, so for now install manually:
+BritWatt is not in the HACS default store yet, so add it as a custom
+repository:
+
+1. Open **HACS → Integrations**.
+2. Open the menu (⋮, top right) → **Custom repositories**.
+3. Repository: `https://github.com/jimdhope/britwatt`
+   Category: **Integration**. Choose **Add**.
+4. Search for **BritWatt**, open it and choose **Download**.
+5. Restart Home Assistant if HACS asks you to.
+6. Go to **Settings → Devices & services → Add integration** and search for
+   **BritWatt**.
+
+### Install the files manually
+
+Alternatively, copy the files yourself:
 
 1. Copy the folder `custom_components/ti_tariffs` from this repository into
    your Home Assistant configuration folder, so you have
    `<config>/custom_components/ti_tariffs/`.
 2. Restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration**.
-4. Search for **Tariff Interoperability** and select it.
+4. Search for **BritWatt** and select it.
 
 ### Setup steps
 
@@ -291,10 +314,29 @@ chosen price instead.
 
 ### Blueprint
 
-A blueprint is not shipped yet: importing one by URL needs the public
-repository that step 4 creates. Until then, copy the YAML above. The recipe is
-blueprint-ready — the only inputs are the price sensor and the target
-appliance.
+The cheapest-window routine ships as a Home Assistant blueprint. Import it
+with one click, then pick your BritWatt sensors and the appliance switch:
+
+[![Import the BritWatt cheapest-window blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fjimdhope%2Fbritwatt%2Fmain%2Fblueprints%2Fautomation%2Fti_tariffs%2Fcheapest_window_run.yaml)
+
+Import URL (for manual import via **Settings → Automations & scenes →
+Blueprints → Import blueprint**):
+
+`https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fjimdhope%2Fbritwatt%2Fmain%2Fblueprints%2Fautomation%2Fti_tariffs%2Fcheapest_window_run.yaml`
+
+Inputs:
+
+| Input | What to pick |
+| --- | --- |
+| **Cheapest window today sensor** | The dynamic tariff's **Cheapest window today** sensor. |
+| **Current window price sensor** | The same tariff's **Current window price** sensor. |
+| **Appliance to run** | The switch to turn on when the cheapest window starts. |
+
+The blueprint fires when the cheapest window's `window_start` is reached,
+checks that the current window really is the cheapest one, and ignores
+triggers more than ten minutes into the window (so a restart mid-window does
+not rerun it). The blueprint file lives at
+`blueprints/automation/ti_tariffs/cheapest_window_run.yaml` in this repository.
 
 ---
 
@@ -350,8 +392,9 @@ appliance.
   does not automatically follow a supplier's best tariff.
 - **English only.** Translations exist as the source strings; no other
   language files are shipped yet.
-- **No HACS listing or brand assets yet.** Step 4 handles packaging, brand
-  artwork and submission.
+- **Not in the HACS default store yet.** Add BritWatt as a custom repository
+  in HACS (see *Installation*). Brand assets ship with the repository
+  (`brand/icon.png`, `brand/logo.png`).
 - **Region-wide tariffs.** A tariff with no region in the API is accepted for
   the entry's area, which is normally correct but is a data-dependent choice.
 
@@ -398,7 +441,7 @@ duplicate of another entry.
 ### Remove an entry
 
 1. **Settings → Devices & services**.
-2. Open **Tariff Interoperability**.
+2. Open **BritWatt**.
 3. Open the entry's menu → **Delete**.
 4. Confirm. The device and all of its entities are removed.
 
@@ -421,7 +464,7 @@ references and the reasoning behind each exemption live in
 | `discovery` | **Exempt** — there is no local device or network address to discover. The equivalent is the config flow discovering suppliers and tariffs from the register, and the spec agreed this exemption. |
 | `discovery-update-info` | **Exempt** — same reason; there is no discovered address to keep up to date. |
 | `docs-data-update` | Closed — see *How data updates*. |
-| `docs-examples` | Closed — two automation examples above. A blueprint is deferred until step 4 provides a public import URL. |
+| `docs-examples` | Closed — two automation examples above, plus the cheapest-window automation blueprint with a one-click import button. |
 | `docs-known-limitations` | Closed — see *Known limitations*. |
 | `docs-supported-devices` | Closed — see *Supported devices*. |
 | `docs-supported-functions` | Closed — see *Supported functions*. |

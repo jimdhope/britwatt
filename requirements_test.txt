@@ -4,3 +4,4 @@
 # Development / test dependencies:
 pytest-homeassistant-custom-component==0.13.375
 mypy>=1.19
+types-PyYAML

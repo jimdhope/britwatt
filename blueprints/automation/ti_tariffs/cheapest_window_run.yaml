@@ -1,0 +1,49 @@
+blueprint:
+  name: BritWatt - run an appliance in today's cheapest window
+  description: >-
+    Turns on the chosen switch when the cheapest dynamic price window today
+    starts, provided the current window really is that cheapest window.
+    Both sensors come from the same BritWatt dynamic tariff entry.
+  domain: automation
+  source_url: >-
+    https://github.com/jimdhope/britwatt/blob/main/blueprints/automation/ti_tariffs/cheapest_window_run.yaml
+  input:
+    cheapest_window_sensor:
+      name: Cheapest window today sensor
+      description: The BritWatt "Cheapest window today" sensor for a dynamic tariff.
+      selector:
+        entity:
+          domain: sensor
+    current_window_price_sensor:
+      name: Current window price sensor
+      description: The BritWatt "Current window price" sensor for the same dynamic tariff.
+      selector:
+        entity:
+          domain: sensor
+    target_switch:
+      name: Appliance to run
+      description: The switch to turn on when the cheapest window starts.
+      selector:
+        entity:
+          domain: switch
+          multiple: false
+
+trigger:
+  - platform: template
+    value_template: >-
+      {{ state_attr(cheapest_window_sensor, 'window_start') is not none
+         and now() >= state_attr(cheapest_window_sensor, 'window_start') | as_datetime }}
+condition:
+  - condition: template
+    value_template: >-
+      {{ states(current_window_price_sensor) | float(1)
+         <= states(cheapest_window_sensor) | float(0) }}
+  - condition: template
+    value_template: >-
+      {{ now() - (state_attr(cheapest_window_sensor, 'window_start') | as_datetime)
+         < timedelta(minutes=10) }}
+action:
+  - service: switch.turn_on
+    target:
+      entity_id: !input target_switch
+mode: single

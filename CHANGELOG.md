@@ -1,10 +1,9 @@
 # Changelog
 
-All notable user-visible changes to the Tariff Interoperability (TI)
-integration. The project is pre-release; the version in `manifest.json` is
-`0.1.0` until the HACS release in step 4.
+All notable user-visible changes to BritWatt, the Tariff Interoperability
+(TI) integration.
 
-## 0.1.0 (unreleased)
+## 0.1.0 — 9 Dec 2026
 
 ### Added
 
@@ -33,6 +32,17 @@ integration. The project is pre-release; the version in `manifest.json` is
   and the Quality Scale checklist.
 - `docs/decisions.md` recording the provisional postcode mapping, gas LDZ
   limitation, VAT and polling decisions.
+- BritWatt branding: display name in the manifest, `hacs.json` and docs,
+  plus brand artwork in `brand/` (and inside the integration) for HACS and
+  Home Assistant.
+- Public GitHub repository with CI running the test suite (with coverage),
+  strict mypy, hassfest validation and the HACS validation action on every
+  push and pull request.
+- Cheapest-window automation blueprint
+  (`blueprints/automation/ti_tariffs/cheapest_window_run.yaml`) with a
+  one-click import button in the README.
+- HACS custom-repository installation instructions in the README.
+- MIT licence (`LICENSE`).
 
 ### Changed
 

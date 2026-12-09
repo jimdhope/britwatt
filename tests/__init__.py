@@ -1,1 +1,1 @@
-"""Tests for the Tariff Interoperability integration."""
+"""Tests for the BritWatt integration."""

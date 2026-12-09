@@ -1,5 +1,6 @@
 {
-  "name": "Tariff Interoperability",
+  "name": "BritWatt",
+  "country": "GB",
   "render_readme": true,
   "homeassistant": "2026.10.0"
 }

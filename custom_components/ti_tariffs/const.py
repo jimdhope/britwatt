@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "ti_tariffs"
-NAME: Final = "Tariff Interoperability"
+NAME: Final = "BritWatt"
 
 #: Base URL of the RECCo TI Supplier Register.
 #:

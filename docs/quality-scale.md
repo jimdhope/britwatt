@@ -22,7 +22,7 @@ Bronze and Silver are included for completeness.
 | --- | --- | --- |
 | `action-setup` | Exempt | The integration provides no actions (services), so there is nothing to register. |
 | `appropriate-polling` | Closed | Static tariffs poll every 6 hours, dynamic tariffs every hour; dynamic window selection is local (`const.py`, `coordinator.py`). |
-| `brands` | **Open** | Brand artwork and the HACS/core brand submission are step 4 and out of scope for this pass. Assets do not exist in the repository yet. |
+| `brands` | Closed | `brand/icon.png` (256x256) and `brand/logo.png` (1024x1024) in the repository root for HACS, with the same images as `icon.png`/`logo.png` inside the integration for local Home Assistant use. |
 | `common-modules` | Closed | Coordinator in `coordinator.py`, shared entity base in `entity.py`, API client in `api.py`, constants in `const.py`. |
 | `config-flow` | Closed | UI config flow: postcode → fuel/direction → supply area → supplier → tariff (`config_flow.py`). Descriptions explain each field. |
 | `config-flow-test-coverage` | Closed | 100% statement coverage of `config_flow.py`, including every error and abort path (`tests/test_config_flow.py`, `tests/test_config_flow_edges.py`). |
@@ -65,7 +65,7 @@ Bronze and Silver are included for completeness.
 | `discovery` | Exempt | There is no local device or network address to discover. The equivalent discovery happens in the config flow, which reads suppliers and tariffs from the register; the spec agreed this exemption in advance. |
 | `discovery-update-info` | Exempt | Follows from `discovery`: no discovered device, so no address to refresh. The supplier endpoint URL is stored from the register at setup and can be changed with Reconfigure. |
 | `docs-data-update` | Closed | README, *How data updates*: what is polled, the intervals, local dynamic windows, and failure/recovery behaviour. |
-| `docs-examples` | Closed | README, *Examples*: cheapest-window routine and price-below-threshold routine, with full YAML. A blueprint is deferred to step 4 because import-by-URL needs the public repository. |
+| `docs-examples` | Closed | README, *Examples*: cheapest-window routine and price-below-threshold routine, with full YAML. The cheapest-window routine also ships as an importable blueprint (`blueprints/automation/ti_tariffs/cheapest_window_run.yaml`). |
 | `docs-known-limitations` | Closed | README, *Known limitations*. |
 | `docs-supported-devices` | Closed | README, *Supported devices*: no hardware; any TI supplier; dummy supplier list. |
 | `docs-supported-functions` | Closed | README, *Supported functions*: every entity, units, availability, attributes and unsupported cases. |

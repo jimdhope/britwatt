@@ -99,12 +99,29 @@ recorded as justified Quality Scale exemptions in
 [`quality-scale.md`](quality-scale.md); the spec agreed the discovery
 exemption in advance.
 
-## Blueprint deferred
+## Cheapest-window blueprint
 
-The documented automations are complete YAML. A blueprint is deliberately not
-shipped yet: importing a blueprint by URL needs the public repository that
-step 4 creates. Once that exists, the cheapest-window automation is the
-obvious blueprint, with the price sensor and target appliance as inputs.
+The cheapest-window routine ships as a blueprint
+(`blueprints/automation/ti_tariffs/cheapest_window_run.yaml`) with a
+my.home-assistant.io import URL pointing at the raw file in the public
+repository. It triggers on the Cheapest window today sensor's
+`window_start` attribute and confirms the current window really is the
+cheapest, with a ten-minute guard so a restart mid-window does not rerun it.
+Inputs are the two window sensors and the appliance switch; no template
+licence or extra service is involved.
+
+## Display name and brand assets
+
+The display name is **BritWatt** (manifest `name`, `hacs.json`, README and
+docs). The integration domain stays `ti_tariffs`: config entries, unique IDs
+and entity IDs are keyed to it, so renaming it would invalidate existing
+setups for no user benefit.
+
+Brand artwork is Jim's chosen final artwork (gradient UK map with lightning
+bolt), used unchanged. HACS reads `brand/icon.png` and `brand/logo.png`
+from the repository root; the same files are copied into the integration
+folder as `icon.png`/`logo.png` so a manually installed copy shows the
+same branding in Home Assistant without the HACS store.
 
 ## Quality scale stays `custom`
 

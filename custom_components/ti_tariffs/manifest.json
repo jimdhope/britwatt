@@ -1,12 +1,12 @@
 {
   "domain": "ti_tariffs",
-  "name": "Tariff Interoperability",
-  "codeowners": ["@jim"],
+  "name": "BritWatt",
+  "codeowners": ["@jimdhope"],
   "config_flow": true,
-  "documentation": "https://github.com/jim/ti-home-assistant",
+  "documentation": "https://github.com/jimdhope/britwatt",
   "integration_type": "service",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/jim/ti-home-assistant/issues",
+  "issue_tracker": "https://github.com/jimdhope/britwatt/issues",
   "quality_scale": "custom",
   "requirements": [],
   "version": "0.1.0"
