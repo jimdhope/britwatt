@@ -440,6 +440,6 @@ async def test_region_override_is_used(
 
 
 def test_register_url_is_the_test_register() -> None:
-    """This slice is developed against the dummy register."""
+    """The integration targets the dummy register until live data exists."""
     assert REGISTER_URL == "https://api-test.retailenergycode.co.uk/supplier-register"
     assert load_fixture("suppliers.json")["data"]

@@ -67,29 +67,6 @@ GSP_GROUP_NAMES: Final[dict[str, str]] = {
     "_P": "North Scotland",
 }
 
-PAYMENT_METHOD_NAMES: Final[dict[str, str]] = {
-    "direct_debit": "direct debit",
-    "prepayment": "prepayment",
-    "monthly_cash": "monthly cash",
-    "quarterly_cash": "quarterly cash",
-    "other": "other",
-}
-
-FUEL_TYPE_NAMES: Final[dict[str, str]] = {
-    FUEL_ELECTRICITY: "Electricity",
-    FUEL_GAS: "Gas",
-}
-
-ENERGY_FLOW_NAMES: Final[dict[str, str]] = {
-    ENERGY_FLOW_IMPORT: "Import",
-    ENERGY_FLOW_EXPORT: "Export",
-}
-
-TARIFF_TYPE_NAMES: Final[dict[str, str]] = {
-    TARIFF_TYPE_STATIC: "Static",
-    TARIFF_TYPE_DYNAMIC: "Dynamic",
-}
-
 ISSUE_TARIFF_WITHDRAWN: Final = "tariff_withdrawn"
 ISSUE_SUPPLIER_UNREACHABLE: Final = "supplier_unreachable"
 ISSUE_REGION_MISMATCH: Final = "region_mismatch"

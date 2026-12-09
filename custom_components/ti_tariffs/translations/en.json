@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Postcode",
-        "description": "Enter the postcode of the property, for example {example}. This is used to find the supply area and the tariffs available there. It stays on your Home Assistant instance and is only sent to the RECCo supplier register and your chosen supplier.",
+        "description": "Enter the postcode of the property, for example {example}. It is used to look up the supply area and the tariffs available there. It stays on your Home Assistant instance; only the derived supply area, fuel and direction are sent to the tariff APIs.",
         "data": {
           "postcode": "Postcode"
         }
@@ -18,14 +18,14 @@
       },
       "region": {
         "title": "Supply area",
-        "description": "{postcode} maps to the {detected_region} supply area ({detected_gsp_group}). This lookup is provisional, so change it here if it is wrong. {fuel_note}",
+        "description": "{postcode} maps to the {detected_region} supply area ({detected_gsp_group}). This lookup is provisional for electricity and gas, so change it here if it is wrong.",
         "data": {
           "gsp_group": "Supply area"
         }
       },
       "supplier": {
         "title": "Supplier",
-        "description": "Choose the supplier that publishes {fuel} tariffs for the {region} area. The list comes from the RECCo TI Supplier Register.",
+        "description": "Choose the supplier named on your {fuel} bill. The list shows every active supplier in the RECCo TI Supplier Register, so a supplier that does not sell {fuel} in the {region} area may still appear.",
         "data": {
           "mpid": "Supplier"
         }
@@ -67,6 +67,54 @@
         "data": {
           "vat_rate": "VAT rate (decimal, e.g. 0.05)"
         }
+      }
+    }
+  },
+  "selector": {
+    "fuel_type": {
+      "options": {
+        "E": "Electricity",
+        "G": "Gas"
+      }
+    },
+    "energy_flow": {
+      "options": {
+        "I": "Import",
+        "E": "Export"
+      }
+    },
+    "gsp_group": {
+      "options": {
+        "_A": "Eastern",
+        "_B": "East Midlands",
+        "_C": "London",
+        "_D": "Merseyside and North Wales",
+        "_E": "West Midlands",
+        "_F": "North Eastern",
+        "_G": "North Western",
+        "_H": "Southern",
+        "_J": "South Eastern",
+        "_K": "South Western",
+        "_L": "South Wales",
+        "_M": "Yorkshire",
+        "_N": "South Scotland",
+        "_P": "North Scotland"
+      }
+    },
+    "payment_method": {
+      "options": {
+        "direct_debit": "direct debit",
+        "prepayment": "prepayment",
+        "monthly_cash": "monthly cash",
+        "quarterly_cash": "quarterly cash",
+        "other": "other",
+        "unknown": "unknown payment"
+      }
+    },
+    "tariff_type": {
+      "options": {
+        "static": "static",
+        "dynamic": "dynamic"
       }
     }
   },

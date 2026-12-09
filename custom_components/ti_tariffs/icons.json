@@ -1,0 +1,27 @@
+{
+  "entity": {
+    "sensor": {
+      "unit_rate": {
+        "default": "mdi:currency-gbp"
+      },
+      "export_unit_rate": {
+        "default": "mdi:cash-plus"
+      },
+      "standing_charge": {
+        "default": "mdi:calendar-today"
+      },
+      "current_window_price": {
+        "default": "mdi:cash-clock"
+      },
+      "next_window_price": {
+        "default": "mdi:cash-clock-outline"
+      },
+      "cheapest_window_today": {
+        "default": "mdi:timeline-clock-outline"
+      },
+      "current_window_end": {
+        "default": "mdi:timer-outline"
+      }
+    }
+  }
+}

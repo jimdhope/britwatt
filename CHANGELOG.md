@@ -1,0 +1,59 @@
+# Changelog
+
+All notable user-visible changes to the Tariff Interoperability (TI)
+integration. The project is pre-release; the version in `manifest.json` is
+`0.1.0` until the HACS release in step 4.
+
+## 0.1.0 (unreleased)
+
+### Added
+
+- Config flow: postcode → fuel/direction → supply area → supplier → tariff,
+  with a supplier list from the RECCo TI Supplier Register and a tariff picker
+  keyed by tariff ID (TI names are not unique).
+- Import and export electricity tariffs, gas import tariffs, static and
+  dynamic price shapes, and prepayment tariffs (labelled by payment method).
+- Energy Dashboard price entities: **Unit rate**, **Export unit rate** and
+  **Standing charge**, with VAT applied to the ex-VAT API prices.
+- Dynamic-tariff entities: **Current window price**, **Next window price**,
+  **Cheapest window today** and **Current window end**, updated locally at
+  window boundaries between polls.
+- Reconfigure flow for postcode, fuel, direction, supplier and tariff without
+  removing the entry.
+- Options flow for the per-entry VAT rate (default 5%).
+- Repair issues for a withdrawn tariff, an unreachable supplier endpoint and a
+  tariff/region mismatch.
+- Diagnostics download with the postcode and unique ID redacted.
+- Entity names, selector labels, config-flow errors/aborts and repair-issue
+  text in `strings.json` and `translations/en.json`.
+- `icons.json` with an icon for every entity.
+- Full user documentation in `README.md` and `docs/`: installation, removal,
+  setup and option parameters, supported functions and devices, data update
+  cadence, automation examples, use cases, known limitations, troubleshooting,
+  and the Quality Scale checklist.
+- `docs/decisions.md` recording the provisional postcode mapping, gas LDZ
+  limitation, VAT and polling decisions.
+
+### Changed
+
+- Price sensor names are translated instead of hardcoded; the selector labels
+  for fuel, direction, supply area, payment method and tariff type come from
+  `strings.json`.
+- The Energy Dashboard, polling, limitation and troubleshooting guidance was
+  rewritten for non-technical users.
+
+### Fixed
+
+- Reconfiguring an entry whose stored data has no postcode no longer raises
+  `KeyError`; the postcode form opens with an empty default.
+- Removed unused hardcoded label tables from `const.py` that duplicated the
+  translation files.
+
+### Internal
+
+- Test suite grew from 73 to 115 tests, with 100% statement coverage of every
+  module; strict mypy remains clean.
+- `tests/test_step2.py` renamed to `tests/test_integration.py` and its
+  build-step docstring replaced with a description of what it tests.
+- Change-history notes were moved out of source comments into this changelog
+  and `docs/decisions.md`.

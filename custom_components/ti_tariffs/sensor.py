@@ -30,6 +30,10 @@ from .const import (
 from .coordinator import TiTariffCoordinator
 from .entity import TiTariffEntity
 
+#: All entities share the coordinator's single poll, so the platform adds no
+#: per-entity update limit.
+PARALLEL_UPDATES = 0
+
 if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -236,8 +240,6 @@ class TiStandingChargeSensor(TiTariffEntity, SensorEntity):
         }
 
 
-
-
 class TiCurrentWindowPriceSensor(TiBaseRateSensor):
     """Current dynamic window price (explicit entity for automations)."""
 
@@ -261,6 +263,8 @@ class TiCurrentWindowPriceSensor(TiBaseRateSensor):
     @override
     def extra_state_attributes(self) -> dict[str, Any]:
         return self._base_attributes(self._current_rate)
+
+
 class TiNextWindowPriceSensor(TiBaseRateSensor):
     """Next dynamic window price."""
 

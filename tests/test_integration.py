@@ -1,4 +1,4 @@
-"""Tests for step 2: gas/export/dynamic/standing charge/options/reconfigure/diagnostics/repairs."""
+"""Integration tests: gas, export, dynamic windows, standing charge, options, reconfigure, diagnostics and repairs."""
 
 from __future__ import annotations
 

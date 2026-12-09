@@ -27,6 +27,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+from homeassistant.helpers.translation import async_get_translations
 
 from .api import (
     SupplierEndpoint,
@@ -53,12 +54,9 @@ from .const import (
     DOMAIN,
     ENERGY_FLOW_EXPORT,
     ENERGY_FLOW_IMPORT,
-    ENERGY_FLOW_NAMES,
     FUEL_ELECTRICITY,
     FUEL_GAS,
-    FUEL_TYPE_NAMES,
     GSP_GROUP_NAMES,
-    PAYMENT_METHOD_NAMES,
     REGISTER_URL,
     TARIFF_TYPE_DYNAMIC,
     TARIFF_TYPE_STATIC,
@@ -93,6 +91,7 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
         self._supplier: SupplierEndpoint | None = None
         self._tariffs: list[TariffSummary] = []
         self._reconfigure_entry: ConfigEntry | None = None
+        self._translations: dict[str, str] | None = None
 
     @property
     def _client(self) -> TiTariffClient:
@@ -103,6 +102,27 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: ConfigEntry) -> TiTariffsOptionsFlow:
         """Create the options flow."""
         return TiTariffsOptionsFlow()
+
+    async def _async_selector_labels(self, key: str) -> dict[str, str]:
+        """Return translated selector option labels keyed by option value."""
+        if self._translations is None:
+            self._translations = await async_get_translations(
+                self.hass,
+                self.hass.config.language,
+                "selector",
+                [DOMAIN],
+            )
+        prefix = f"component.{DOMAIN}.selector.{key}.options."
+        return {
+            name.removeprefix(prefix): label
+            for name, label in self._translations.items()
+            if name.startswith(prefix)
+        }
+
+    async def _async_region_label(self, gsp_group: str) -> str:
+        """Return the translated name of a supply area."""
+        labels = await self._async_selector_labels("gsp_group")
+        return labels.get(gsp_group) or region_name(gsp_group)
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -124,7 +144,9 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
 
         default_postcode = self._postcode
         if not default_postcode and self._reconfigure_entry is not None:
-            default_postcode = str(self._reconfigure_entry.data[CONF_POSTCODE])
+            default_postcode = str(
+                self._reconfigure_entry.data.get(CONF_POSTCODE, "")
+            )
         return self.async_show_form(
             step_id="user",
             data_schema=probatio.Schema(
@@ -183,20 +205,16 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
                 {
                     probatio.Required(CONF_FUEL_TYPE, default=default_fuel): SelectSelector(
                         SelectSelectorConfig(
-                            options=[
-                                SelectOptionDict(value=key, label=name)
-                                for key, name in FUEL_TYPE_NAMES.items()
-                            ],
+                            options=[FUEL_ELECTRICITY, FUEL_GAS],
                             mode=SelectSelectorMode.LIST,
+                            translation_key="fuel_type",
                         )
                     ),
                     probatio.Required(CONF_ENERGY_FLOW, default=default_flow): SelectSelector(
                         SelectSelectorConfig(
-                            options=[
-                                SelectOptionDict(value=key, label=name)
-                                for key, name in ENERGY_FLOW_NAMES.items()
-                            ],
+                            options=[ENERGY_FLOW_IMPORT, ENERGY_FLOW_EXPORT],
                             mode=SelectSelectorMode.LIST,
+                            translation_key="energy_flow",
                         )
                     ),
                 }
@@ -221,26 +239,17 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_GSP_GROUP, default=self._gsp_group
                     ): SelectSelector(
                         SelectSelectorConfig(
-                            options=[
-                                SelectOptionDict(
-                                    value=gsp_group, label=f"{name} ({gsp_group})"
-                                )
-                                for gsp_group, name in GSP_GROUP_NAMES.items()
-                            ],
+                            options=list(GSP_GROUP_NAMES),
                             mode=SelectSelectorMode.DROPDOWN,
+                            translation_key="gsp_group",
                         )
                     ),
                 }
             ),
             description_placeholders={
                 "postcode": self._postcode,
-                "detected_region": region_name(self._gsp_group),
+                "detected_region": await self._async_region_label(self._gsp_group),
                 "detected_gsp_group": self._gsp_group,
-                "fuel_note": (
-                    "Gas region mapping is provisional: the dummy TI gas API uses gsp_group_id; real gas LDZ mapping is not confirmed."
-                    if self._fuel_type == FUEL_GAS
-                    else "Electricity supply area."
-                ),
             },
         )
 
@@ -273,6 +282,7 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
                         self._tariffs = tariffs
                         return await self.async_step_tariff()
 
+        fuel_labels = await self._async_selector_labels("fuel_type")
         return self.async_show_form(
             step_id="supplier",
             data_schema=probatio.Schema(
@@ -296,9 +306,9 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
             ),
             errors=errors,
             description_placeholders={
-                "region": region_name(self._gsp_group),
+                "region": await self._async_region_label(self._gsp_group),
                 "gsp_group": self._gsp_group,
-                "fuel": FUEL_TYPE_NAMES.get(self._fuel_type, self._fuel_type),
+                "fuel": fuel_labels.get(self._fuel_type, self._fuel_type),
             },
         )
 
@@ -331,6 +341,8 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
                     else:
                         return await self._async_finish(tariff)
 
+        fuel_labels = await self._async_selector_labels("fuel_type")
+        flow_labels = await self._async_selector_labels("energy_flow")
         return self.async_show_form(
             step_id="tariff",
             data_schema=probatio.Schema(
@@ -339,7 +351,7 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
                         SelectSelectorConfig(
                             options=[
                                 SelectOptionDict(value=tariff_id, label=label)
-                                for tariff_id, label in self._tariff_options()
+                                for tariff_id, label in await self._tariff_options()
                             ],
                             mode=SelectSelectorMode.LIST,
                         )
@@ -351,10 +363,10 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
                 "supplier": (
                     self._supplier.company_legal_name if self._supplier is not None else ""
                 ),
-                "region": region_name(self._gsp_group),
+                "region": await self._async_region_label(self._gsp_group),
                 "count": str(len(self._tariffs)),
-                "fuel": FUEL_TYPE_NAMES.get(self._fuel_type, self._fuel_type),
-                "flow": ENERGY_FLOW_NAMES.get(self._energy_flow, self._energy_flow).lower(),
+                "fuel": fuel_labels.get(self._fuel_type, self._fuel_type),
+                "flow": flow_labels.get(self._energy_flow, self._energy_flow).lower(),
             },
         )
 
@@ -435,25 +447,27 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
             and summary.energy_flow == self._energy_flow
             and summary.gsp_group_id in (None, self._gsp_group)
         ]
-        # Defensive de-duplication: the key is (MPID, tariff_id), and some
-        # suppliers repeat rows in the summary.
+        # The key is (MPID, tariff_id); suppliers may repeat rows in the summary.
         unique = {summary.tariff_id: summary for summary in filtered}
         return sorted(
             unique.values(),
             key=lambda summary: (summary.name.lower(), summary.tariff_type, summary.tariff_id),
         )
 
-    def _tariff_options(self) -> list[tuple[str, str]]:
+    async def _tariff_options(self) -> list[tuple[str, str]]:
         """Return tariff selector options with unique labels."""
+        payment_labels = await self._async_selector_labels("payment_method")
+        type_labels = await self._async_selector_labels("tariff_type")
         base_labels: dict[str, str] = {}
         for tariff in self._tariffs:
-            payment_method = (
-                PAYMENT_METHOD_NAMES.get(tariff.payment_method, tariff.payment_method)
-                if tariff.payment_method is not None
-                else "unknown payment"
+            payment_method = payment_labels.get(
+                tariff.payment_method or "unknown",
+                tariff.payment_method or "unknown",
             )
-            type_label = "dynamic" if tariff.tariff_type == TARIFF_TYPE_DYNAMIC else "static"
-            base_labels[tariff.tariff_id] = f"{tariff.name} ({payment_method}, {type_label})"
+            type_label = type_labels.get(tariff.tariff_type, tariff.tariff_type)
+            base_labels[tariff.tariff_id] = (
+                f"{tariff.name} ({payment_method}, {type_label})"
+            )
         counts: dict[str, int] = {}
         for label in base_labels.values():
             counts[label] = counts.get(label, 0) + 1
@@ -471,7 +485,9 @@ class TiTariffsOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         """Manage options."""
         if user_input is not None:
-            return self.async_create_entry(title="", data={CONF_VAT_RATE: float(user_input[CONF_VAT_RATE])})
+            return self.async_create_entry(
+                title="", data={CONF_VAT_RATE: float(user_input[CONF_VAT_RATE])}
+            )
 
         current = float(self.config_entry.options.get(CONF_VAT_RATE, DEFAULT_VAT_RATE))
         return self.async_show_form(

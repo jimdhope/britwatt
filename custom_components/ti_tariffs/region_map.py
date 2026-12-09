@@ -1,12 +1,12 @@
 """Provisional postcode -> electricity supply area (GSP group) mapping.
 
-PROVISIONAL, DELIBERATELY SMALL LOOKUP
-======================================
+DELIBERATELY SMALL LOOKUP
+=========================
 
-Spec section 13 leaves the production postcode-to-supply-area mapping open:
+The authoritative postcode-to-supply-area mapping is still an open decision:
 either reuse the platform's 2,855-outcode DNO polygon data, or ship a smaller
-lookup. This slice ships the smaller lookup so the config flow is usable while
-the real mapping is decided.
+lookup. See docs/decisions.md. This module ships the smaller lookup so the
+config flow is usable while that decision is made.
 
 The mapping is keyed by postcode area (the letter prefix) with a handful of
 outcode overrides for areas that span distribution boundaries. It covers the
@@ -14,14 +14,11 @@ common cases only and is **not** authoritative: boundary outcodes, and areas
 absent from this table, may be wrong or rejected. The config flow therefore
 lets the user override the detected region before choosing a supplier.
 
-Gas note (step 2): real gas prices vary by LDZ, not electricity GSP group.
-The dummy TI API gas tariffs, however, carry a `gsp_group_id` (verified
-against the test API on 2026-12-09) and accept the same `gsp_group_id`
-filter as electricity. Until real supplier data clarifies the LDZ key, gas
-uses this same provisional GSP mapping and is marked provisional in the UI.
-Do not treat this as a confirmed LDZ mapping.
-
-Replace this module with the authoritative mapping in a later step.
+Gas prices vary by LDZ, not electricity GSP group. The TI test API gas tariffs
+carry a `gsp_group_id` (verified against the test API on 2026-12-09) and accept
+the same `gsp_group_id` filter as electricity. Until real supplier data exposes
+an LDZ key, gas uses this same provisional GSP mapping and the UI marks it
+provisional; do not treat it as a confirmed LDZ mapping.
 """
 
 from __future__ import annotations
