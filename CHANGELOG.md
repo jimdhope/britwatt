@@ -13,6 +13,10 @@ All notable user-visible changes to BritWatt, the Tariff Interoperability
   data as the test register (7 suppliers, 2 active: BGAS, 0005); live
   supplier data is expected 17-18 February 2027 and will be picked up with no
   further code change. Supplier tariff endpoints are unchanged.
+- Added a prominent banner at the top of the README explaining that the
+  integration currently shows dummy/test tariff data and will automatically
+  show real supplier tariffs when the TI endpoint goes live on
+  18 February 2027, with no update needed.
 
 ### Fixed
 

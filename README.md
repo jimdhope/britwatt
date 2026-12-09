@@ -4,6 +4,8 @@
 
 # BritWatt
 
+> **Currently showing dummy data:** BritWatt currently shows dummy/test tariff data. When the TI endpoint goes live on **18 February 2027**, it will automatically show real supplier tariffs — no update needed.
+
 **Tariff Interoperability (TI) for Home Assistant.**
 
 [![CI](https://github.com/jimdhope/britwatt/actions/workflows/ci.yml/badge.svg)](https://github.com/jimdhope/britwatt/actions/workflows/ci.yml)
@@ -23,8 +25,7 @@ API key.
 > **Status.** Version 0.1.0, published as a public GitHub repository with
 > CI (tests, strict mypy, hassfest and HACS validation). Add it in HACS as a
 > custom repository (see *Installation*); it is not in the HACS default store
-> yet. Live supplier data does not exist until **18 February 2027**, so
-> everything is built and verified against the dummy TI test APIs.
+> yet.
 
 ---
 
