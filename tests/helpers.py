@@ -11,6 +11,8 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
 )
 
 from custom_components.ti_tariffs.const import (
+    CONF_ENERGY_FLOW,
+    CONF_FUEL_TYPE,
     CONF_GSP_GROUP,
     CONF_MPID,
     CONF_PAYMENT_METHOD,
@@ -19,8 +21,12 @@ from custom_components.ti_tariffs.const import (
     CONF_SUPPLIER_URL,
     CONF_TARIFF_ID,
     CONF_TARIFF_NAME,
+    CONF_TARIFF_TYPE,
     DOMAIN,
+    ENERGY_FLOW_IMPORT,
+    FUEL_ELECTRICITY,
     REGISTER_URL,
+    TARIFF_TYPE_STATIC,
 )
 
 FIXTURES: Final = Path(__file__).parent / "fixtures"
@@ -62,14 +68,16 @@ def mock_tariff_list(
     gsp_group: str = "_A",
     payload: Any | None = None,
     status: int = 200,
+    fuel_type: str = FUEL_ELECTRICITY,
+    energy_flow: str = ENERGY_FLOW_IMPORT,
 ) -> None:
     """Mock the supplier tariff list."""
     aioclient_mock.get(
         tariff_list_url(),
         params={
-            "fuel_type": "E",
+            "fuel_type": fuel_type,
             "gsp_group_id": gsp_group,
-            "metering_point_energy_flow": "I",
+            "metering_point_energy_flow": energy_flow,
         },
         json=load_fixture("tariffs.json") if payload is None else payload,
         status=status,
@@ -97,6 +105,9 @@ def entry_data(
     gsp_group: str = "_A",
     tariff_id: str = "12750_A_DD_E",
     tariff_name: str = "Longer Fix May28 v2",
+    fuel_type: str = FUEL_ELECTRICITY,
+    energy_flow: str = ENERGY_FLOW_IMPORT,
+    tariff_type: str = TARIFF_TYPE_STATIC,
 ) -> dict[str, Any]:
     """Return config entry data for a dummy-API tariff."""
     return {
@@ -108,6 +119,9 @@ def entry_data(
         CONF_TARIFF_ID: tariff_id,
         CONF_TARIFF_NAME: tariff_name,
         CONF_PAYMENT_METHOD: "direct_debit",
+        CONF_FUEL_TYPE: fuel_type,
+        CONF_ENERGY_FLOW: energy_flow,
+        CONF_TARIFF_TYPE: tariff_type,
     }
 
 

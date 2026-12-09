@@ -1,4 +1,4 @@
-"""Unit rate sensor for a static electricity tariff."""
+"""Sensors for a TI tariff."""
 
 from __future__ import annotations
 
@@ -6,21 +6,25 @@ from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, override
 
-from homeassistant.components.sensor import (
-    SensorDeviceClass,
-    SensorEntity,
-)
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_ENERGY_FLOW,
+    CONF_FUEL_TYPE,
     CONF_GSP_GROUP,
     CONF_MPID,
     CONF_PAYMENT_METHOD,
     CONF_POSTCODE,
     CONF_SUPPLIER_NAME,
+    CONF_TARIFF_TYPE,
+    ENERGY_FLOW_EXPORT,
     FUEL_ELECTRICITY,
+    FUEL_GAS,
+    TARIFF_TYPE_DYNAMIC,
+    UNIT_GBP_PER_DAY,
     UNIT_GBP_PER_KWH,
 )
 from .coordinator import TiTariffCoordinator
@@ -35,6 +39,7 @@ if TYPE_CHECKING:
 
 #: TI publishes five-decimal prices; keep the same precision after adding VAT.
 _PRICE_QUANTUM = Decimal("0.00001")
+_STANDING_QUANTUM = Decimal("0.00001")
 
 
 async def async_setup_entry(
@@ -42,52 +47,85 @@ async def async_setup_entry(
     entry: TiTariffsConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the unit rate sensor."""
-    async_add_entities([TiUnitRateSensor(entry.runtime_data)])
+    """Set up tariff sensors."""
+    coordinator = entry.runtime_data
+    entities: list[SensorEntity] = [
+        TiUnitRateSensor(coordinator),
+        TiStandingChargeSensor(coordinator),
+    ]
+    if coordinator.tariff_type == TARIFF_TYPE_DYNAMIC:
+        entities.extend(
+            [
+                TiCurrentWindowPriceSensor(coordinator),
+                TiNextWindowPriceSensor(coordinator),
+                TiCheapestWindowTodaySensor(coordinator),
+                TiCurrentWindowEndSensor(coordinator),
+            ]
+        )
+    async_add_entities(entities)
 
 
-class TiUnitRateSensor(TiTariffEntity, SensorEntity):
-    """Current unit price in GBP per kWh, including VAT.
+def _rate_price(rate: TariffRate, vat_rate: float) -> float:
+    vat_multiplier = Decimal(1) + Decimal(str(vat_rate))
+    return float((rate.unit_price * vat_multiplier).quantize(_PRICE_QUANTUM))
 
-    This is the entity the Energy Dashboard uses as the grid consumption
-    price: numeric state, unit GBP/kWh, device class monetary.
-    """
+
+class TiBaseRateSensor(TiTariffEntity, SensorEntity):
+    """Shared base for rate sensors."""
 
     _attr_device_class = SensorDeviceClass.MONETARY
-    # No state_class: Home Assistant only permits TOTAL for MONETARY, and a
-    # unit price is not an accumulating amount. The Energy Dashboard price
-    # option requires a numeric state and a /kWh unit, not statistics.
     _attr_native_unit_of_measurement = UNIT_GBP_PER_KWH
     _attr_suggested_display_precision = 5
-    _attr_translation_key = "unit_rate"
 
     def __init__(self, coordinator: TiTariffCoordinator) -> None:
         """Initialise the sensor."""
         super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_unit_rate"
         self._unsub_scheduled: CALLBACK_TYPE | None = None
 
     @property
-    @override
-    def native_value(self) -> float | None:
-        """Return the current price per kWh including VAT."""
-        rate = self._current_rate
-        if rate is None:
-            return None
-        vat_multiplier = Decimal(1) + Decimal(str(self.coordinator.vat_rate))
-        return float((rate.unit_price * vat_multiplier).quantize(_PRICE_QUANTUM))
-
-    @property
     def _current_rate(self) -> TariffRate | None:
-        """Return the static price segment that applies right now."""
         return self.coordinator.data.select_rate(dt_util.now())
 
-    @property
+    @callback
+    def _schedule_next_boundary(self) -> None:
+        self._cancel_scheduled()
+        next_change = self.coordinator.data.next_rate_change(dt_util.now())
+        if next_change is None:
+            return
+        self._unsub_scheduled = async_track_point_in_time(
+            self.hass, self._handle_scheduled_update, next_change
+        )
+
+    @callback
+    def _handle_scheduled_update(self, now: datetime) -> None:
+        self._unsub_scheduled = None
+        self.async_write_ha_state()
+        self._schedule_next_boundary()
+
+    @callback
+    def _cancel_scheduled(self) -> None:
+        if self._unsub_scheduled is not None:
+            self._unsub_scheduled()
+            self._unsub_scheduled = None
+
     @override
-    def extra_state_attributes(self) -> dict[str, Any]:
-        """Return tariff details that are useful for automations."""
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._schedule_next_boundary()
+
+    @override
+    async def async_will_remove_from_hass(self) -> None:
+        self._cancel_scheduled()
+        await super().async_will_remove_from_hass()
+
+    @callback
+    @override
+    def _handle_coordinator_update(self) -> None:
+        super()._handle_coordinator_update()
+        self._schedule_next_boundary()
+
+    def _base_attributes(self, rate: TariffRate | None) -> dict[str, Any]:
         tariff = self.coordinator.data
-        rate = self._current_rate
         attributes: dict[str, Any] = {
             "tariff_id": tariff.tariff_id,
             "tariff_name": tariff.name,
@@ -100,8 +138,10 @@ class TiUnitRateSensor(TiTariffEntity, SensorEntity):
             "fuel_type": (
                 "electricity"
                 if tariff.fuel_type == FUEL_ELECTRICITY
-                else tariff.fuel_type
+                else "gas" if tariff.fuel_type == FUEL_GAS else tariff.fuel_type
             ),
+            "energy_flow": tariff.energy_flow,
+            "tariff_type": tariff.tariff_type,
             "payment_method": tariff.payment_method
             or self.coordinator.config_entry.data.get(CONF_PAYMENT_METHOD),
             "vat_rate": self.coordinator.vat_rate,
@@ -112,55 +152,198 @@ class TiUnitRateSensor(TiTariffEntity, SensorEntity):
             ),
             "percentage_green": tariff.percentage_green,
         }
-        if tariff.standing_charge is not None:
-            attributes["standing_charge_ex_vat"] = float(tariff.standing_charge)
         if rate is not None:
             attributes["price_ex_vat"] = float(rate.unit_price)
-            attributes["rate_window"] = rate.window_label
+            attributes["rate_window"] = rate.window_label or rate.dynamic_window_label
             attributes["rate_days"] = list(rate.days)
             attributes["rate_type_of_use"] = rate.type_of_use
+            if rate.valid_from is not None:
+                attributes["window_start"] = rate.valid_from.isoformat()
+            if rate.valid_to is not None:
+                attributes["window_end"] = rate.valid_to.isoformat()
         return attributes
 
+
+class TiUnitRateSensor(TiBaseRateSensor):
+    """Current unit price in GBP per kWh, including VAT."""
+
+    _attr_translation_key = "unit_rate"
+
+    def __init__(self, coordinator: TiTariffCoordinator) -> None:
+        """Initialise the sensor."""
+        super().__init__(coordinator)
+        energy_flow = coordinator.config_entry.data.get(CONF_ENERGY_FLOW)
+        if energy_flow == ENERGY_FLOW_EXPORT:
+            self._attr_translation_key = "export_unit_rate"
+            self._attr_unique_id = f"{coordinator.config_entry.entry_id}_export_unit_rate"
+        else:
+            self._attr_unique_id = f"{coordinator.config_entry.entry_id}_unit_rate"
+
+    @property
     @override
-    async def async_added_to_hass(self) -> None:
-        """Start following time-of-use boundaries."""
-        await super().async_added_to_hass()
-        self._schedule_next_boundary()
+    def native_value(self) -> float | None:
+        """Return the current price per kWh including VAT."""
+        rate = self._current_rate
+        if rate is None:
+            return None
+        return _rate_price(rate, self.coordinator.vat_rate)
 
+    @property
     @override
-    async def async_will_remove_from_hass(self) -> None:
-        """Cancel the pending boundary callback."""
-        self._cancel_scheduled()
-        await super().async_will_remove_from_hass()
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return tariff details that are useful for automations."""
+        return self._base_attributes(self._current_rate)
 
-    @callback
+
+class TiStandingChargeSensor(TiTariffEntity, SensorEntity):
+    """Daily standing charge in GBP/day, including VAT."""
+
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_native_unit_of_measurement = UNIT_GBP_PER_DAY
+    _attr_suggested_display_precision = 5
+    _attr_translation_key = "standing_charge"
+
+    def __init__(self, coordinator: TiTariffCoordinator) -> None:
+        """Initialise the sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_standing_charge"
+
+    @property
     @override
-    def _handle_coordinator_update(self) -> None:
-        """Re-evaluate the rate and reschedule after a poll."""
-        super()._handle_coordinator_update()
-        self._schedule_next_boundary()
+    def native_value(self) -> float | None:
+        """Return the standing charge including VAT."""
+        charge = self.coordinator.data.standing_charge
+        if charge is None:
+            return None
+        vat_multiplier = Decimal(1) + Decimal(str(self.coordinator.vat_rate))
+        return float((charge * vat_multiplier).quantize(_STANDING_QUANTUM))
 
-    @callback
-    def _schedule_next_boundary(self) -> None:
-        """Refresh the state when the next static price window starts or ends."""
-        self._cancel_scheduled()
-        next_change = self.coordinator.data.next_rate_change(dt_util.now())
-        if next_change is None:
-            return
-        self._unsub_scheduled = async_track_point_in_time(
-            self.hass, self._handle_scheduled_update, next_change
-        )
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return standing charge details."""
+        tariff = self.coordinator.data
+        return {
+            "tariff_id": tariff.tariff_id,
+            "tariff_name": tariff.name,
+            "supplier": self.coordinator.config_entry.data[CONF_SUPPLIER_NAME],
+            "vat_rate": self.coordinator.vat_rate,
+            "standing_charge_ex_vat": (
+                float(tariff.standing_charge)
+                if tariff.standing_charge is not None
+                else None
+            ),
+        }
 
-    @callback
-    def _handle_scheduled_update(self, now: datetime) -> None:
-        """Write the state at a time-of-use boundary."""
-        self._unsub_scheduled = None
-        self.async_write_ha_state()
-        self._schedule_next_boundary()
 
-    @callback
-    def _cancel_scheduled(self) -> None:
-        """Cancel the pending boundary callback, if any."""
-        if self._unsub_scheduled is not None:
-            self._unsub_scheduled()
-            self._unsub_scheduled = None
+
+
+class TiCurrentWindowPriceSensor(TiBaseRateSensor):
+    """Current dynamic window price (explicit entity for automations)."""
+
+    _attr_translation_key = "current_window_price"
+
+    def __init__(self, coordinator: TiTariffCoordinator) -> None:
+        """Initialise the sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_current_window_price"
+
+    @property
+    @override
+    def native_value(self) -> float | None:
+        """Return the current window's price."""
+        rate = self._current_rate
+        if rate is None:
+            return None
+        return _rate_price(rate, self.coordinator.vat_rate)
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self._base_attributes(self._current_rate)
+class TiNextWindowPriceSensor(TiBaseRateSensor):
+    """Next dynamic window price."""
+
+    _attr_translation_key = "next_window_price"
+
+    def __init__(self, coordinator: TiTariffCoordinator) -> None:
+        """Initialise the sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_next_window_price"
+
+    @property
+    def _next_rate(self) -> TariffRate | None:
+        return self.coordinator.data.next_rate(dt_util.now())
+
+    @property
+    @override
+    def native_value(self) -> float | None:
+        """Return the next window's price."""
+        rate = self._next_rate
+        if rate is None:
+            return None
+        return _rate_price(rate, self.coordinator.vat_rate)
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self._base_attributes(self._next_rate)
+
+
+class TiCheapestWindowTodaySensor(TiBaseRateSensor):
+    """Cheapest dynamic window for the current local day."""
+
+    _attr_translation_key = "cheapest_window_today"
+
+    def __init__(self, coordinator: TiTariffCoordinator) -> None:
+        """Initialise the sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_cheapest_window_today"
+
+    @property
+    def _cheapest_rate(self) -> TariffRate | None:
+        return self.coordinator.data.cheapest_rate_today(dt_util.now())
+
+    @property
+    @override
+    def native_value(self) -> float | None:
+        """Return the cheapest window price today."""
+        rate = self._cheapest_rate
+        if rate is None:
+            return None
+        return _rate_price(rate, self.coordinator.vat_rate)
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attrs = self._base_attributes(self._cheapest_rate)
+        attrs["day"] = dt_util.now().date().isoformat()
+        return attrs
+
+
+class TiCurrentWindowEndSensor(TiBaseRateSensor):
+    """End time of the current dynamic window."""
+
+    _attr_translation_key = "current_window_end"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_native_unit_of_measurement = None  # type: ignore[assignment]
+    _attr_suggested_display_precision = None  # type: ignore[assignment]
+
+    def __init__(self, coordinator: TiTariffCoordinator) -> None:
+        """Initialise the sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_current_window_end"
+
+    @property
+    @override
+    def native_value(self) -> datetime | None:
+        """Return when the current window ends."""
+        rate = self._current_rate
+        if rate is None:
+            return None
+        return rate.valid_to
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self._base_attributes(self._current_rate)

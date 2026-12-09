@@ -3,31 +3,43 @@
     "step": {
       "user": {
         "title": "Postcode",
-        "description": "Enter the postcode of the property, for example {example}. This is used to find the electricity supply area and the tariffs available there. It stays on your Home Assistant instance and is only sent to the RECCo supplier register and your chosen supplier.",
+        "description": "Enter the postcode of the property, for example {example}. This is used to find the supply area and the tariffs available there. It stays on your Home Assistant instance and is only sent to the RECCo supplier register and your chosen supplier.",
         "data": {
           "postcode": "Postcode"
         }
       },
+      "fuel": {
+        "title": "Fuel and direction",
+        "description": "Choose the fuel and whether this is an import (buying) or export (selling) tariff for {postcode}. Gas export is not supported.",
+        "data": {
+          "fuel_type": "Fuel",
+          "energy_flow": "Direction"
+        }
+      },
       "region": {
         "title": "Supply area",
-        "description": "{postcode} maps to the {detected_region} electricity supply area ({detected_gsp_group}). This lookup is provisional, so change it here if it is wrong.",
+        "description": "{postcode} maps to the {detected_region} supply area ({detected_gsp_group}). This lookup is provisional, so change it here if it is wrong. {fuel_note}",
         "data": {
-          "gsp_group": "Electricity supply area"
+          "gsp_group": "Supply area"
         }
       },
       "supplier": {
         "title": "Supplier",
-        "description": "Choose the supplier that publishes the tariffs for the {region} area. The list comes from the RECCo TI Supplier Register.",
+        "description": "Choose the supplier that publishes {fuel} tariffs for the {region} area. The list comes from the RECCo TI Supplier Register.",
         "data": {
           "mpid": "Supplier"
         }
       },
       "tariff": {
         "title": "Tariff",
-        "description": "{count} static import electricity tariffs are published by {supplier} for the {region} area. Pick the one on your bill. Gas, dynamic and export tariffs are not supported yet.",
+        "description": "{count} {flow} {fuel} tariffs are published by {supplier} for the {region} area. Pick the one on your bill. Both static and dynamic tariffs are shown when available.",
         "data": {
           "tariff_id": "Tariff"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure tariff",
+        "description": "Update the postcode, supplier or tariff for this entry."
       }
     },
     "error": {
@@ -35,19 +47,65 @@
       "unsupported_region": "That postcode is not covered by this integration's provisional supply-area lookup yet.",
       "cannot_connect": "Could not reach the supplier or the TI register. Check the connection and try again.",
       "no_suppliers": "The TI supplier register returned no active suppliers.",
-      "no_tariffs": "That supplier publishes no static import electricity tariffs for this area.",
+      "no_tariffs": "That supplier publishes no matching tariffs for this area/fuel/direction.",
       "tariff_not_found": "That tariff is no longer published by the supplier.",
-      "not_supported": "This slice only supports static import electricity tariffs.",
+      "not_supported": "This tariff type/fuel/direction is not supported by this integration.",
+      "gas_export_not_supported": "Gas export tariffs are not supported.",
       "unknown": "Unexpected response from the supplier or the TI register."
     },
     "abort": {
-      "already_configured": "This postcode, supplier and tariff are already set up."
+      "already_configured": "This postcode, supplier and tariff are already set up.",
+      "reconfigure_successful": "Tariff configuration updated.",
+      "unknown": "The entry could not be found."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Tariff options",
+        "description": "Set the VAT rate applied to ex-VAT prices (default {default_vat}, i.e. 5%).",
+        "data": {
+          "vat_rate": "VAT rate (decimal, e.g. 0.05)"
+        }
+      }
+    }
+  },
+  "issues": {
+    "tariff_withdrawn": {
+      "title": "Tariff no longer published",
+      "description": "The tariff {tariff_name} ({tariff_id}) is no longer published by {supplier_name}. Reconfigure the entry to pick a current tariff."
+    },
+    "supplier_unreachable": {
+      "title": "Supplier endpoint unreachable",
+      "description": "The TI supplier endpoint for {supplier_name} could not be reached: {error}. The sensors will become available again when the endpoint recovers."
+    },
+    "region_mismatch": {
+      "title": "Tariff region mismatch",
+      "description": "The tariff {tariff_name} is published for region {tariff_region}, but this entry is configured for {configured_region}. Reconfigure the entry."
     }
   },
   "entity": {
     "sensor": {
       "unit_rate": {
         "name": "Unit rate"
+      },
+      "export_unit_rate": {
+        "name": "Export unit rate"
+      },
+      "standing_charge": {
+        "name": "Standing charge"
+      },
+      "next_window_price": {
+        "name": "Next window price"
+      },
+      "cheapest_window_today": {
+        "name": "Cheapest window today"
+      },
+      "current_window_end": {
+        "name": "Current window end"
+      },
+      "current_window_price": {
+        "name": "Current window price"
       }
     }
   }

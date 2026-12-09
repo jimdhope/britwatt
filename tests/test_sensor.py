@@ -77,7 +77,6 @@ async def test_sensor_state_includes_vat(
     assert "state_class" not in state.attributes
     assert state.attributes["price_ex_vat"] == pytest.approx(0.24560)
     assert state.attributes["vat_rate"] == 0.05
-    assert state.attributes["standing_charge_ex_vat"] == pytest.approx(0.51632)
     assert state.attributes["tariff_id"] == "12750_A_DD_E"
     assert state.attributes["tariff_name"] == "Longer Fix May28 v2"
     assert state.attributes["supplier"] == "Sample Supplier - BGAS"

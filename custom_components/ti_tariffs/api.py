@@ -95,7 +95,7 @@ class TariffRate:
         return self.valid_from is not None or self.valid_to is not None
 
     def applies_at(self, when: datetime) -> bool:
-        """Return True if this static segment covers the given local time."""
+        """Return True if this segment covers the given time."""
         if self.is_dynamic:
             if self.valid_from is not None and when < self.valid_from:
                 return False
@@ -116,6 +116,15 @@ class TariffRate:
         if self.time_from is None or self.time_to is None:
             return None
         return f"{self.time_from.strftime('%H:%M')}-{self.time_to.strftime('%H:%M')}"
+
+    @property
+    def dynamic_window_label(self) -> str | None:
+        """Return a human-readable datetime window for a dynamic segment."""
+        if self.valid_from is None and self.valid_to is None:
+            return None
+        start = self.valid_from.isoformat() if self.valid_from is not None else "?"
+        end = self.valid_to.isoformat() if self.valid_to is not None else "?"
+        return f"{start} to {end}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,17 +149,22 @@ class Tariff:
     meter_type: tuple[str, ...] = ()
 
     def select_rate(self, when: datetime) -> TariffRate | None:
-        """Return the static price segment that applies at `when`.
+        """Return the price segment that applies at `when`.
 
-        Block tariffs publish several bands with the same time window; the
-        cheapest/first band (lowest `min_kwh`) is returned. Time-of-use
-        tariffs return the band active at `when`.
+        For static tariffs, block tariffs publish several bands with the same
+        time window; the cheapest/first band (lowest `min_kwh`) is returned.
+        Time-of-use tariffs return the band active at `when`. For dynamic
+        tariffs, the window matching `when` is returned.
         """
-        if self.tariff_type != "static":
-            return None
         applicable = [rate for rate in self.rates if rate.applies_at(when)]
         if not applicable:
             return None
+        if self.tariff_type == "dynamic":
+            # Dynamic windows should not overlap; pick the one starting latest.
+            return max(
+                applicable,
+                key=lambda rate: rate.valid_from or datetime.min.replace(tzinfo=UTC),
+            )
         return min(
             applicable,
             key=lambda rate: (
@@ -159,17 +173,52 @@ class Tariff:
             ),
         )
 
+    def next_rate(self, when: datetime) -> TariffRate | None:
+        """Return the next dynamic price segment after `when`."""
+        if self.tariff_type != "dynamic":
+            return None
+        upcoming = [
+            rate
+            for rate in self.rates
+            if rate.valid_from is not None and rate.valid_from > when
+        ]
+        if not upcoming:
+            return None
+        return min(upcoming, key=lambda rate: rate.valid_from or datetime.max.replace(tzinfo=UTC))
+
+    def cheapest_rate_today(self, when: datetime) -> TariffRate | None:
+        """Return the cheapest dynamic segment for the local day of `when`."""
+        if self.tariff_type != "dynamic":
+            return None
+        day = when.date()
+        same_day = [
+            rate
+            for rate in self.rates
+            if rate.valid_from is not None and rate.valid_from.date() == day
+        ]
+        if not same_day:
+            return None
+        return min(same_day, key=lambda rate: rate.unit_price)
+
     def next_rate_change(self, after: datetime) -> datetime | None:
-        """Return the next local time a static segment could start or end.
+        """Return the next local time a segment could start or end.
 
         Used to refresh the sensor at time-of-use boundaries between polls.
         Only segment boundaries and midnight are considered; days are scanned
         for the next week so day-of-week segments are covered.
         """
-        if self.tariff_type != "static" or not self.rates:
+        if not self.rates:
             return None
         if after.tzinfo is None:
             raise ValueError("next_rate_change() requires an aware datetime")
+        if self.tariff_type == "dynamic":
+            boundaries = [
+                boundary
+                for rate in self.rates
+                for boundary in (rate.valid_from, rate.valid_to)
+                if boundary is not None and boundary > after
+            ]
+            return min(boundaries) if boundaries else None
         # applies_at() treats time_to as inclusive (04:59:59 still belongs to
         # the 00:00-04:59:59 window), so a window actually changes one second
         # after time_to. Keep the offset with each boundary.

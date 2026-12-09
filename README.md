@@ -1,169 +1,96 @@
 # Tariff Interoperability (TI) for Home Assistant
 
-A Home Assistant custom integration that reads standardised electricity tariff
-data from the SSES Tariff Interoperability (TI) Phase 1a APIs and exposes the
-unit rate to Home Assistant, so the **Energy Dashboard** can use the real price
-from your supplier instead of a price typed in by hand.
+A Home Assistant custom integration that reads standardised tariff data from the
+SSES Tariff Interoperability (TI) Phase 1a APIs and exposes prices to Home
+Assistant, so the **Energy Dashboard** can use the real price from your supplier
+instead of a price typed in by hand.
 
 One integration, any supplier: the supplier list comes from the RECCo TI
 Supplier Register, and each supplier publishes its own tariffs through a
 standard API. No per-supplier integration and no account or API key.
 
-> **Status: Step 1 (thin slice).** Static **electricity import** tariffs only.
-> Gas, dynamic tariffs, export tariffs, standing-charge entities,
-> reconfiguration, repair issues, diagnostics and full translations are
-> planned for later steps (spec section 14). Live supplier data does not exist
-> until February 2027, so everything is built and verified against the dummy
-> TI API.
+> **Status: Step 2.** Electricity/gas import tariffs (static and dynamic) and
+> electricity export tariffs are supported. Standing charge, dynamic window
+> entities, reconfiguration, repair issues, diagnostics download, and VAT options
+> are implemented. Translations/docs polish and the >95% coverage push remain
+> (step 3). HACS publishing is step 4. Live supplier data does not exist until
+> February 2027, so everything is built and verified against the dummy TI API.
 
 ## What you get
 
-One device per config entry, with one entity:
+One device per config entry.
 
-| Entity | Unit | Description |
-| --- | --- | --- |
-| **Unit rate** | `GBP/kWh` | Current price per kWh **including VAT** (5% by default). Device class `monetary`. This is the Energy Dashboard price entity. |
+| Entity | Unit | When | Description |
+| --- | --- | --- | --- |
+| **Unit rate** / **Export unit rate** | `GBP/kWh` | always | Current price per kWh **including VAT** (5% by default). Device class `monetary`. Use as the Energy Dashboard grid/import or export/return price. |
+| **Standing charge** | `GBP/day` | always | Daily standing charge **including VAT**. Separate sensor (dashboard does not model standing charges). |
+| **Current window price** | `GBP/kWh` | dynamic only | Current half-hour window price including VAT. |
+| **Next window price** | `GBP/kWh` | dynamic only | Next half-hour window price including VAT. |
+| **Cheapest window today** | `GBP/kWh` | dynamic only | Cheapest window price for the current local day. |
+| **Current window end** | timestamp | dynamic only | When the current dynamic window ends (useful for automations). |
 
-The state follows time-of-use bands (for example a cheap overnight window) at
-their boundaries, not only at the six-hourly poll.
-
-Tariff details are exposed as entity attributes for templates and automations:
-supplier, MPID, tariff id/name, region, payment method, ex-VAT price, VAT rate,
-standing charge (ex-VAT), green percentage, validity dates and the active rate
-window.
-
-## Requirements
-
-- Home Assistant 2026.10 or newer (developed against 2026.10.4).
-- No extra Python packages: the integration uses the standard library and
-  `aiohttp`, injected as Home Assistant's shared web session.
-
-## Installation
-
-HACS custom repository (once the repo is published):
-
-1. HACS -> Integrations -> three-dot menu -> **Custom repositories**.
-2. Add `https://github.com/jim/ti-home-assistant` as an **Integration**.
-3. Install **Tariff Interoperability** and restart Home Assistant.
-
-Manual install:
-
-1. Copy `custom_components/ti_tariffs` into your Home Assistant
-   `config/custom_components/` directory.
-2. Restart Home Assistant.
+Rate sensors follow static time-of-use boundaries and dynamic half-hour windows
+locally (scheduled boundary refresh), not only at the poll interval.
 
 ## Setup
 
-1. **Settings -> Devices & services -> Add integration -> Tariff
-   Interoperability**.
-2. Enter the property **postcode** (for example `SW1A 1AA`).
-3. Confirm the **electricity supply area**. The postcode-to-area lookup in this
-   slice is **provisional** (a small area table with a few outcode overrides),
-   so the detected area is shown and can be corrected here.
-4. Pick a **supplier** from the RECCo TI Supplier Register.
-5. Pick the **tariff** from that supplier's static import electricity tariffs
-   for the area. Payment method is shown next to each name because TI names are
-   not unique and the same name can exist on several tariffs.
+1. **Settings -> Devices & services -> Add integration -> Tariff Interoperability**.
+2. Enter the property **postcode**.
+3. Choose **fuel** (electricity/gas) and **direction** (import/export). Gas export is not supported.
+4. Confirm the **supply area**. The postcode-to-area lookup is **provisional** (a small area table with outcode overrides) and can be corrected.
+5. Pick a **supplier** from the RECCo TI Supplier Register.
+6. Pick the **tariff**. Static and dynamic tariffs are shown when available; payment method is shown because TI names are not unique.
 
-Duplicate entries are blocked: the same postcode, supplier and tariff cannot be
-added twice. Add a second entry for another property or another tariff.
+One entry per property/fuel/tariff. Duplicates (same postcode + supplier + tariff) are blocked.
 
-## Wire it into the Energy Dashboard
+## Reconfigure / options
 
-1. **Settings -> Dashboards -> Energy**.
-2. Under **Electricity grid**, choose your grid consumption energy sensor.
-3. Under **Cost**, select **Use an entity with the current price** (the exact
-   wording varies by version; it is the option that is not "fixed price" and
-   not "none").
-4. Pick the integration's **Unit rate** sensor (for example
-   `sensor.sample_supplier_bgas_longer_fix_may28_v2_unit_rate`).
-5. Save. The dashboard multiplies consumption by the sensor's state at the time
-   of consumption; price changes are picked up automatically.
+- **Reconfigure** (entry menu): change postcode/supplier/tariff/fuel/direction without removing the entry.
+- **Configure/options**: set VAT rate (decimal, default 0.05). Takes effect after reload.
 
-The standing charge is not part of the dashboard's cost figures (Home Assistant
-does not model standing charges) and is not exposed as a sensor in this slice.
+## Energy Dashboard wiring
 
-## Where the data comes from
+- Import: select the **Unit rate** sensor as the grid consumption price entity.
+- Export: select the **Export unit rate** sensor as the return-to-grid price entity.
+- Standing charge is **not** modelled by the Energy Dashboard; use the standing-charge sensor for templates/automations.
 
-- Supplier list: RECCo TI Supplier Register
-  `https://api-test.retailenergycode.co.uk/supplier-register/suppliers`
-  (the test register until live data lands; the production register is
-  `https://api.retailenergycode.co.uk/supplier-register`).
-- Tariffs: the chosen supplier's endpoint, `{url}/tariffs/{MPID}` (filtered by
-  fuel `E`, import flow `I` and GSP group) and
-  `{url}/tariff/{MPID}/{tariff_id}` for pricing.
-- Prices in the API are **ex-VAT**; the integration applies VAT itself. Domestic
-  VAT defaults to 5% and is read from entry options so a future options flow can
-  change it without re-adding the entry.
+## Data source & polling
 
-Polling uses a `DataUpdateCoordinator` every **6 hours** (static tariffs rarely
-change). The sensor becomes **unavailable** when the supplier endpoint cannot be
-reached, and comes back on the next successful poll. Home Assistant logs one
-error on the loss and one "recovered" line on recovery.
+- Register: `https://api-test.retailenergycode.co.uk/supplier-register` (test register).
+- Tariffs: chosen supplier endpoint, `/tariffs/{MPID}` and `/tariff/{MPID}/{tariff_id}`.
+- Prices are ex-VAT in the API; VAT is applied by the integration.
+- Polling: static every 6 hours; dynamic every 1 hour (window selection is local).
+- Entities become unavailable on fetch errors and recover on next success. Repair issues are raised for withdrawn tariff / unreachable supplier / region mismatch.
 
-## Troubleshooting
+## Gas region note (provisional)
 
-- **"That postcode is not covered by ... provisional supply-area lookup"** -
-  the provisional mapping only covers common postcode areas. This is a known
-  limitation of this slice (spec section 13); use a postcode in a covered area
-  for now.
-- **"Could not reach the supplier or the TI register"** - the dummy API is
-  rate-limited. Wait a minute and retry; the integration only calls it during
-  setup and every six hours.
-- **Sensor unavailable** - the supplier endpoint returned an error or the
-  tariff is no longer published. Check Home Assistant's log for the
-  `ti_tariffs` entry; the sensor recovers automatically.
-- **Wrong price for a two-rate tariff** - the sensor follows local time bands.
-  Check the `rate_window` attribute and your Home Assistant time zone.
+Real gas prices vary by LDZ. The dummy TI gas API (verified 2026-12-09) carries
+`gsp_group_id` and accepts the same `gsp_group_id` filter as electricity, and
+returns gas tariffs per `_A`-style region. Because no LDZ key is present in the
+dummy data, gas uses the same provisional GSP mapping as electricity for now.
+This is clearly provisional and must be revisited when real supplier gas data
+clarifies LDZ mapping.
 
-## Limitations (this slice)
+## Diagnostics / privacy
 
-- Electricity import only; static tariffs only.
-- One sensor per entry (unit rate). No standing charge, export or dynamic
-  entities yet.
-- The postcode-to-region mapping is provisional, not the authoritative DNO
-  polygon data.
-- No options flow yet: VAT is 5%.
-- No reconfiguration flow, repair issues or diagnostics yet.
-- Tested against the dummy API only; live supplier endpoints do not exist yet.
+Diagnostics download is supported and **redacts the postcode**. The postcode is
+used only to map to a supply area and is sent only to the TI register/supplier
+endpoints as part of normal tariff lookup (the API itself does not take postcode;
+the integration sends region/fuel/flow filters).
+
+## Limitations
+
+- Dummy test API only; live supplier data not available until Feb 2027.
+- Postcode-to-region mapping is provisional (not authoritative DNO polygon/LDZ data).
+- Gas LDZ mapping provisional (dummy uses gsp_group_id; no LDZ field observed).
+- Standing charge not shown in Energy Dashboard cost (HA limitation).
+- No HACS publishing / brand assets yet (step 4). No >95% coverage / full translations polish yet (step 3).
 
 ## Development
-
-Requires Python 3.14 (Home Assistant 2026.10 requires it).
 
 ```sh
 python3.14 -m venv .venv
 .venv/bin/pip install -r requirements_test.txt
-```
-
-Run the tests:
-
-```sh
 .venv/bin/python -m pytest
-```
-
-Run strict typing:
-
-```sh
 .venv/bin/python -m mypy custom_components/ti_tariffs tests
-```
-
-The tests use captured dummy-API responses in `tests/fixtures/` and the
-Home Assistant test harness (`pytest-homeassistant-custom-component`).
-
-## Layout
-
-```
-custom_components/ti_tariffs/
-  __init__.py       entry setup/unload, runtime data
-  api.py            aiohttp client + typed parsers + rate selection
-  config_flow.py    postcode -> region -> supplier -> tariff
-  const.py          constants, GSP group names
-  coordinator.py    6-hourly polling, availability
-  entity.py         shared device/entity base
-  region_map.py     PROVISIONAL postcode -> supply area lookup
-  sensor.py         unit rate sensor (incl. VAT, TOU boundaries)
-  manifest.json
-  strings.json / translations/en.json
-tests/              config flow, client/parser, sensor, region map
 ```

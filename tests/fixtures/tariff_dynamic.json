@@ -1,0 +1,643 @@
+{
+  "name": "Dynamic Test v1",
+  "description": "Dynamic Tariff Test",
+  "last_modified": "2026-07-31T00:00:00Z",
+  "metering_point_energy_flow": "I",
+  "valid_from": "2026-07-31T00:00:00Z",
+  "valid_to": "2026-08-01T00:00:00Z",
+  "sellable_from": "2026-05-06T00:00:00Z",
+  "sellable_to": null,
+  "tariff_type": "dynamic",
+  "comments": "ELECTRICITYSTANDINGCHARGE",
+  "percentage_green": "N/A",
+  "payment_method": "direct_debit",
+  "gsp_group_id": "_A",
+  "fuel_type": "E",
+  "standing_charge": "0.51632",
+  "rates": [
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T00:00:00Z",
+      "valid_to": "2026-07-31T00:30:00Z",
+      "unit_price": "0.71282"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T00:30:00Z",
+      "valid_to": "2026-07-31T01:00:00Z",
+      "unit_price": "0.25567"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T01:00:00Z",
+      "valid_to": "2026-07-31T01:30:00Z",
+      "unit_price": "0.65142"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T01:30:00Z",
+      "valid_to": "2026-07-31T02:00:00Z",
+      "unit_price": "0.36236"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T02:00:00Z",
+      "valid_to": "2026-07-31T02:30:00Z",
+      "unit_price": "0.57855"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T02:30:00Z",
+      "valid_to": "2026-07-31T03:00:00Z",
+      "unit_price": "0.55957"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T03:00:00Z",
+      "valid_to": "2026-07-31T03:30:00Z",
+      "unit_price": "-0.02387"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T03:30:00Z",
+      "valid_to": "2026-07-31T04:00:00Z",
+      "unit_price": "0.00534"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T04:00:00Z",
+      "valid_to": "2026-07-31T04:30:00Z",
+      "unit_price": "0.49031"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T04:30:00Z",
+      "valid_to": "2026-07-31T05:00:00Z",
+      "unit_price": "0.09267"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T05:00:00Z",
+      "valid_to": "2026-07-31T05:30:00Z",
+      "unit_price": "0.18750"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T05:30:00Z",
+      "valid_to": "2026-07-31T06:00:00Z",
+      "unit_price": "0.32291"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T06:00:00Z",
+      "valid_to": "2026-07-31T06:30:00Z",
+      "unit_price": "-0.04720"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T06:30:00Z",
+      "valid_to": "2026-07-31T07:00:00Z",
+      "unit_price": "0.14429"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T07:00:00Z",
+      "valid_to": "2026-07-31T07:30:00Z",
+      "unit_price": "0.59065"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T07:30:00Z",
+      "valid_to": "2026-07-31T08:00:00Z",
+      "unit_price": "0.62018"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T08:00:00Z",
+      "valid_to": "2026-07-31T08:30:00Z",
+      "unit_price": "0.14770"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T08:30:00Z",
+      "valid_to": "2026-07-31T09:00:00Z",
+      "unit_price": "0.24720"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T09:00:00Z",
+      "valid_to": "2026-07-31T09:30:00Z",
+      "unit_price": "0.19451"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T09:30:00Z",
+      "valid_to": "2026-07-31T10:00:00Z",
+      "unit_price": "0.29800"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T10:00:00Z",
+      "valid_to": "2026-07-31T10:30:00Z",
+      "unit_price": "0.73633"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T10:30:00Z",
+      "valid_to": "2026-07-31T11:00:00Z",
+      "unit_price": "0.23755"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T11:00:00Z",
+      "valid_to": "2026-07-31T11:30:00Z",
+      "unit_price": "0.30432"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T11:30:00Z",
+      "valid_to": "2026-07-31T12:00:00Z",
+      "unit_price": "-0.04344"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T12:00:00Z",
+      "valid_to": "2026-07-31T12:30:00Z",
+      "unit_price": "-0.03700"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T12:30:00Z",
+      "valid_to": "2026-07-31T13:00:00Z",
+      "unit_price": "0.15506"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T13:00:00Z",
+      "valid_to": "2026-07-31T13:30:00Z",
+      "unit_price": "0.27286"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T13:30:00Z",
+      "valid_to": "2026-07-31T14:00:00Z",
+      "unit_price": "0.54431"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T14:00:00Z",
+      "valid_to": "2026-07-31T14:30:00Z",
+      "unit_price": "0.22542"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T14:30:00Z",
+      "valid_to": "2026-07-31T15:00:00Z",
+      "unit_price": "0.07043"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T15:00:00Z",
+      "valid_to": "2026-07-31T15:30:00Z",
+      "unit_price": "0.61503"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T15:30:00Z",
+      "valid_to": "2026-07-31T16:00:00Z",
+      "unit_price": "0.70733"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T16:00:00Z",
+      "valid_to": "2026-07-31T16:30:00Z",
+      "unit_price": "0.58915"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T16:30:00Z",
+      "valid_to": "2026-07-31T17:00:00Z",
+      "unit_price": "0.32771"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T17:00:00Z",
+      "valid_to": "2026-07-31T17:30:00Z",
+      "unit_price": "0.02141"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T17:30:00Z",
+      "valid_to": "2026-07-31T18:00:00Z",
+      "unit_price": "0.23368"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T18:00:00Z",
+      "valid_to": "2026-07-31T18:30:00Z",
+      "unit_price": "0.04292"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T18:30:00Z",
+      "valid_to": "2026-07-31T19:00:00Z",
+      "unit_price": "0.12391"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T19:00:00Z",
+      "valid_to": "2026-07-31T19:30:00Z",
+      "unit_price": "0.00309"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T19:30:00Z",
+      "valid_to": "2026-07-31T20:00:00Z",
+      "unit_price": "0.21854"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T20:00:00Z",
+      "valid_to": "2026-07-31T20:30:00Z",
+      "unit_price": "0.50479"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T20:30:00Z",
+      "valid_to": "2026-07-31T21:00:00Z",
+      "unit_price": "0.00206"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T21:00:00Z",
+      "valid_to": "2026-07-31T21:30:00Z",
+      "unit_price": "0.66304"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T21:30:00Z",
+      "valid_to": "2026-07-31T22:00:00Z",
+      "unit_price": "0.49710"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T22:00:00Z",
+      "valid_to": "2026-07-31T22:30:00Z",
+      "unit_price": "0.23944"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T22:30:00Z",
+      "valid_to": "2026-07-31T23:00:00Z",
+      "unit_price": "0.79157"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T23:00:00Z",
+      "valid_to": "2026-07-31T23:30:00Z",
+      "unit_price": "0.00145"
+    },
+    {
+      "type_of_use": "dynamic",
+      "tariff_days": [
+        "All"
+      ],
+      "time_from": null,
+      "time_to": null,
+      "min_kWh": null,
+      "max_kWh": null,
+      "valid_from": "2026-07-31T23:30:00Z",
+      "valid_to": "2026-08-01T00:00:00Z",
+      "unit_price": "-0.03208"
+    }
+  ]
+}
