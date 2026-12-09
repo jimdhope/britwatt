@@ -23,14 +23,14 @@ In [hacs/default](https://github.com/hacs/default), the file `integration` is a 
 > Readiness checklist:
 > - [x] Public repository with a description and topics
 > - [x] `hacs.json` at the repository root (`name`, `country`, minimum Home Assistant version)
-> - [x] Brand assets: `brand/icon.png` (256x256) and `brand/logo.png` (1024x1024)
+> - [x] Brand assets: `brand/icon.png` (256x256) and `brand/logo.png` (256x256)
 > - [x] README with installation (including custom-repository) instructions
 > - [x] MIT licence
 > - [x] GitHub releases published (v0.1.0)
 > - [x] CI green: pytest with coverage, strict mypy, hassfest validation and the HACS validation action
 > - [x] Home Assistant 2026.10.0 or newer (`integration_type: service`, `iot_class: cloud_polling`)
 >
-> Live TI supplier data starts 18 February 2027; until then the integration reads the RECCo test register, which is documented in the README.
+> Live TI supplier data starts 18 February 2027; until then the integration reads the RECCo production register, which currently returns the same dummy data as the test register, as documented in the README.
 
 ## Before submitting
 

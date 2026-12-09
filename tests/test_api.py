@@ -161,7 +161,7 @@ async def test_client_gets_suppliers(
     client = TiTariffClient(async_get_clientsession(hass))
 
     suppliers = await client.async_get_suppliers(
-        "https://api-test.retailenergycode.co.uk/supplier-register"
+        "https://api.retailenergycode.co.uk/supplier-register"
     )
 
     assert [supplier.mpid for supplier in suppliers if supplier.active] == [

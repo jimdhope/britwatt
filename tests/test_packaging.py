@@ -67,7 +67,7 @@ def test_brand_assets_are_jims_originals() -> None:
     icon = (ROOT / "brand" / "icon.png").read_bytes()
     logo = (ROOT / "brand" / "logo.png").read_bytes()
     assert _png_size(icon) == (256, 256)
-    assert _png_size(logo) == (1024, 1024)
+    assert _png_size(logo) == (256, 256)
     # The supplied files in the repository root are the source of truth.
     assert (ROOT / "britwatt-icon.png").read_bytes() == icon
     assert (ROOT / "britwatt-logo.png").read_bytes() == logo

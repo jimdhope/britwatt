@@ -4,15 +4,17 @@ Short records of decisions that are not obvious from the code, including the
 reasoning that used to live in source comments. Dates are the decision dates,
 not a changelog; user-visible changes are in `CHANGELOG.md`.
 
-## Data source: dummy TI APIs until February 2027
+## Data source: production register, dummy data until February 2027
 
-The integration reads the RECCo TI **test** register at
-`https://api-test.retailenergycode.co.uk/supplier-register`, not the production
-URL. Live supplier data does not exist until 18 February 2027, so the test
-register and the sample supplier endpoints are the only data available for
-development and verification. Switching to the production register is a
-one-line change in `const.py` when that data exists. The register is read on
-demand during setup/reconfigure; it is not polled.
+The integration reads the RECCo TI **production** register at
+`https://api.retailenergycode.co.uk/supplier-register`. The production
+register is live and currently returns the same dummy data as the test
+register (7 suppliers, 2 active: BGAS, 0005); live supplier data is
+expected 17-18 February 2027, and the integration will pick real suppliers
+up with no further code change. The active suppliers' tariff endpoints
+still point at the test host, so tariff data is unchanged; only the
+register read moves to production. The register is read on demand during
+setup/reconfigure; it is not polled.
 
 ## Polling intervals
 

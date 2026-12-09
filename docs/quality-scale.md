@@ -22,7 +22,7 @@ Bronze and Silver are included for completeness.
 | --- | --- | --- |
 | `action-setup` | Exempt | The integration provides no actions (services), so there is nothing to register. |
 | `appropriate-polling` | Closed | Static tariffs poll every 6 hours, dynamic tariffs every hour; dynamic window selection is local (`const.py`, `coordinator.py`). |
-| `brands` | Closed | `brand/icon.png` (256x256) and `brand/logo.png` (1024x1024) at `custom_components/ti_tariffs/brand/` (the path the HACS action checks), mirrored in the repository-root `brand/` directory and as `icon.png`/`logo.png` inside the integration for local Home Assistant use. |
+| `brands` | Closed | `brand/icon.png` (256x256) and `brand/logo.png` (256x256) at `custom_components/ti_tariffs/brand/` (the path the HACS action checks), mirrored in the repository-root `brand/` directory and as `icon.png`/`logo.png` inside the integration for local Home Assistant use. |
 | `common-modules` | Closed | Coordinator in `coordinator.py`, shared entity base in `entity.py`, API client in `api.py`, constants in `const.py`. |
 | `config-flow` | Closed | UI config flow: postcode → fuel/direction → supply area → supplier → tariff (`config_flow.py`). Descriptions explain each field. |
 | `config-flow-test-coverage` | Closed | 100% statement coverage of `config_flow.py`, including every error and abort path (`tests/test_config_flow.py`, `tests/test_config_flow_edges.py`). |

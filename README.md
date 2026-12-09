@@ -31,8 +31,11 @@ API key.
 ## What it connects to
 
 - **RECCo TI Supplier Register** at
-  `https://api-test.retailenergycode.co.uk/supplier-register` — the list of
-  suppliers and their tariff endpoint URLs.
+  `https://api.retailenergycode.co.uk/supplier-register` — the list of
+  suppliers and their tariff endpoint URLs. The production register
+  currently returns the same dummy data as the test register (7 suppliers,
+  2 active: BGAS, 0005); live supplier data is expected 17-18 February
+  2027 and will be picked up with no further code change.
 - **The chosen supplier's TI endpoint** — tariff summaries and full tariff
   pricing.
 - **Your Home Assistant Energy Dashboard** — through the price sensors this
@@ -120,7 +123,7 @@ Dashboard; it does not read your meter itself.
 ### Prerequisites
 
 - Home Assistant **2026.10.0 or newer**.
-- Internet access to the RECCo test register and the supplier endpoints.
+- Internet access to the RECCo supplier register and the supplier endpoints.
 - No account, API key or credential of any kind.
 - Optional: an Energy Dashboard with a grid consumption and/or return-to-grid
   energy sensor.
@@ -372,9 +375,11 @@ not rerun it). The blueprint file lives at
   table keyed by postcode area, with a few outcode overrides — not the
   authoritative DNO polygon data. Boundary outcodes and some areas may be
   wrong or rejected; the config flow lets you correct the supply area.
-- **Dummy data until February 2027.** The test register and sample suppliers
-  do not contain real tariffs. You can complete setup end to end, but the
-  prices are not your real bill until live supplier data exists.
+- **Dummy data until February 2027.** The production register currently
+  returns the same dummy data as the test register, and the sample
+  suppliers do not contain real tariffs. You can complete setup end to
+  end, but the prices are not your real bill until live supplier data
+  exists.
 - **Gas has no LDZ in the dummy data.** Real gas prices vary by Local
   Distribution Zone. The dummy gas API carries `gsp_group_id` instead, so gas
   currently uses the same provisional supply-area mapping as electricity.
@@ -406,7 +411,7 @@ not rerun it). The blueprint file lives at
 | --- | --- |
 | **"That does not look like a UK postcode"** | Use a normal UK postcode, for example `SW1A 1AA`. Spaces and case are ignored; very short or non-UK formats are rejected. |
 | **"That postcode is not covered … yet"** | The provisional area table has no match (for example Northern Ireland, which is deliberately unsupported because it has no GSP group). Check the postcode; if it is valid, the mapping needs extending (see Known limitations). |
-| **"The TI supplier register returned no active suppliers"** | The test register is unreachable or has changed. Check internet access and try again; this is not an authentication problem. |
+| **"The TI supplier register returned no active suppliers"** | The supplier register is unreachable or has changed. Check internet access and try again; this is not an authentication problem. |
 | **"That supplier publishes no matching tariffs …"** | Check the fuel and direction. Not every supplier sells gas, export or a tariff in every area. Compare with the tariff name on your bill. |
 | **Supplier endpoint down / "Could not reach the supplier"** | The supplier's TI endpoint is unavailable. Entities become unavailable and a **Supplier endpoint unreachable** repair issue appears; they recover on the next poll. Check Home Assistant's internet access, then wait or reconfigure. |
 | **Tariff withdrawn** | The supplier stopped publishing the tariff. A **Tariff no longer published** repair issue appears. Open the entry → **Reconfigure** and choose a current tariff. |

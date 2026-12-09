@@ -8,12 +8,14 @@ from typing import Final
 DOMAIN: Final = "ti_tariffs"
 NAME: Final = "BritWatt"
 
-#: Base URL of the RECCo TI Supplier Register.
+#: Base URL of the RECCo TI Supplier Register (production host).
 #:
-#: The test register is the only register with data until supplier endpoints
-#: carry production data (go-live 18 February 2027). When that happens, switch
-#: this to https://api.retailenergycode.co.uk/supplier-register.
-REGISTER_URL: Final = "https://api-test.retailenergycode.co.uk/supplier-register"
+#: The production register currently returns the same dummy data as the
+#: test register (7 suppliers, 2 active: BGAS, 0005); live supplier data
+#: is expected 17-18 February 2027, and the integration will pick real
+#: suppliers up with no further code change. The active suppliers' tariff
+#: endpoints still point at the test host, so tariff data is unchanged.
+REGISTER_URL: Final = "https://api.retailenergycode.co.uk/supplier-register"
 
 #: Static tariffs rarely change and the spec asks for six-hourly supplier polls.
 UPDATE_INTERVAL_STATIC: Final = timedelta(hours=6)

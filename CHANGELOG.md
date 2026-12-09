@@ -3,6 +3,23 @@
 All notable user-visible changes to BritWatt, the Tariff Interoperability
 (TI) integration.
 
+## Unreleased
+
+### Changed
+
+- The integration now reads suppliers from the production RECCo TI Supplier
+  Register (https://api.retailenergycode.co.uk/supplier-register) instead of
+  the test register. The production register currently returns the same dummy
+  data as the test register (7 suppliers, 2 active: BGAS, 0005); live
+  supplier data is expected 17-18 February 2027 and will be picked up with no
+  further code change. Supplier tariff endpoints are unchanged.
+
+### Fixed
+
+- Resized the logo.png brand artwork from 1024x1024 to 256x256 in every
+  location, so hassfest's 128-256px shortest-side rule for brand logos is met.
+  britwatt-icon.png (already 256x256) is unchanged.
+
 ## 0.1.0 — 9 Dec 2026
 
 ### Added
