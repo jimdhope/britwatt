@@ -38,6 +38,28 @@ All notable user-visible changes to BritWatt, the Tariff Interoperability
   is withdrawn, only that supply's entities become unavailable and a repair
   issue names the affected supply; the other supplies in the entry stay
   live, and the issue is cleared when the supply recovers.
+- Reconfiguring an entry now works supply by supply, without removing and
+  re-adding it: tick a supply the entry does not have to add it, untick a
+  supply to remove it (unticking every supply is rejected), and tick a kept
+  supply on the new **Change supplies** step to re-pick its supplier and
+  tariff — kept supplies you do not tick there keep their stored supplier
+  and tariff. This works for entries created by 0.1.x as well: a migrated
+  single-supply entry can gain further supplies the same way. The entry
+  title is rebuilt from the new supply set, polling follows the remaining
+  mix (hourly when any remaining supply is dynamic, otherwise six-hourly),
+  entities for removed supplies are removed, and entities for kept or
+  changed supplies keep their entity ids.
+
+### Fixed
+
+- Reconfiguring a current (v2) entry no longer aborts with "already
+  configured" when the postcode is unchanged.
+- Removing or changing a supply in reconfigure deletes its stale repair
+  issues; a changed supply gets a fresh issue only if the new tariff still
+  has a problem, and a supply keeps at most one open issue at a time.
+- The diagnostics download no longer leaks the postcode through the entry
+  title, and supplier URLs stored on each supply are redacted alongside
+  the postcode.
 
 ## 0.1.1 — 9 Dec 2026
 

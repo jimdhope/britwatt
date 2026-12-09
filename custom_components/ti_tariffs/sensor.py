@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, override
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import callback
+from homeassistant.helpers.entity_registry import async_get as async_get_entity_registry
 from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.util import dt as dt_util
 
@@ -20,6 +21,7 @@ from .const import (
     CONF_TARIFF_ID,
     CONF_TARIFF_NAME,
     CONF_TARIFF_TYPE,
+    DOMAIN,
     FUEL_ELECTRICITY,
     FUEL_GAS,
     TARIFF_TYPE_DYNAMIC,
@@ -64,6 +66,20 @@ async def async_setup_entry(
                 TiCheapestWindowTodaySensor(coordinator, supply),
                 TiCurrentWindowEndSensor(coordinator, supply),
             ])
+    # Remove registry entries for entities this entry no longer creates:
+    # supplies removed in reconfigure, and dynamic extras of a supply
+    # changed to a static tariff. Without this they linger as orphans
+    # beside the entities the entry now holds.
+    registry = async_get_entity_registry(hass)
+    expected_unique_ids = {entity.unique_id for entity in entities}
+    for registry_entry in list(registry.entities.values()):
+        orphaned = (
+            registry_entry.config_entry_id == entry.entry_id
+            and registry_entry.platform == DOMAIN
+            and registry_entry.unique_id not in expected_unique_ids
+        )
+        if orphaned:
+            registry.async_remove(registry_entry.entity_id)
     async_add_entities(entities)
 
 

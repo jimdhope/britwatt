@@ -15,6 +15,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.issue_registry import async_delete_issue
 from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
@@ -38,6 +39,7 @@ from .api import (
     TiTariffClient,
 )
 from .const import (
+    CONF_CHANGE_SUPPLIES,
     CONF_ENERGY_FLOW,
     CONF_FUEL_TYPE,
     CONF_GSP_GROUP,
@@ -53,12 +55,16 @@ from .const import (
     FUEL_ELECTRICITY,
     FUEL_GAS,
     GSP_GROUP_NAMES,
+    ISSUE_TYPES,
     REGISTER_URL,
+    SupplyKey,
     TARIFF_TYPE_DYNAMIC,
     TARIFF_TYPE_STATIC,
     build_supply,
     entry_supplies,
     entry_title,
+    supply_issue_id,
+    supply_key,
 )
 from .region_map import (
     InvalidPostcodeError,
@@ -115,6 +121,11 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
         self._current_supply: int = 0
         self._completed_supplies: list[dict[str, Any]] = []
         self._default_supply_slugs: list[str] = []
+        self._existing_supplies: list[dict[str, Any]] = []
+        self._selected_supplies: list[tuple[str, str]] = []
+        self._kept_supplies: list[dict[str, Any]] = []
+        self._removed_supply_keys: list[SupplyKey] = []
+        self._changed_supply_keys: list[SupplyKey] = []
         self._reconfigure_entry: ConfigEntry | None = None
         self._translations: dict[str, str] | None = None
 
@@ -155,11 +166,14 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
         slug = _SLUG_BY_SUPPLY[(self._fuel_type, self._energy_flow)]
         return labels.get(slug, slug)
 
-    def _async_postcode_in_use(self, postcode: str) -> bool:
+    def _async_postcode_in_use(
+        self, postcode: str, *, exclude_entry_id: str | None = None
+    ) -> bool:
         """Return True when another entry already covers this postcode."""
         normalised = postcode.replace(" ", "").upper()
         return any(
-            str(existing.data.get(CONF_POSTCODE, "")).replace(" ", "").upper()
+            existing.entry_id != exclude_entry_id
+            and str(existing.data.get(CONF_POSTCODE, "")).replace(" ", "").upper()
             == normalised
             for existing in self.hass.config_entries.async_entries(DOMAIN)
         )
@@ -178,8 +192,13 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
             except UnsupportedRegionError:
                 errors["base"] = "unsupported_region"
             else:
-                if self._reconfigure_entry is None and self._async_postcode_in_use(
-                    postcode
+                exclude_entry_id = (
+                    self._reconfigure_entry.entry_id
+                    if self._reconfigure_entry is not None
+                    else None
+                )
+                if self._async_postcode_in_use(
+                    postcode, exclude_entry_id=exclude_entry_id
                 ):
                     return self.async_abort(reason="already_configured")
                 self._postcode = postcode
@@ -250,23 +269,29 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "no_supplies_selected"
             else:
                 defaults = selected
-                try:
-                    suppliers = await self._client.async_get_suppliers(REGISTER_URL)
-                except TiApiError as err:
-                    _LOGGER.warning("Could not read supplier register: %s", err)
-                    errors["base"] = "cannot_connect"
+                self._selected_supplies = [_SUPPLY_BY_SLUG[slug] for slug in selected]
+                if self._reconfigure_entry is not None:
+                    # Reconfigure: added supplies are picked next, kept
+                    # supplies may be re-picked, unticked ones are removed.
+                    existing_keys = {
+                        supply_key(supply) for supply in self._existing_supplies
+                    }
+                    if any(
+                        pair in existing_keys for pair in self._selected_supplies
+                    ):
+                        return await self.async_step_change_supplies()
+                    return await self.async_step_change_supplies(
+                        {CONF_CHANGE_SUPPLIES: []}
+                    )
+                error = await self._async_load_register()
+                if error is not None:
+                    errors["base"] = error
                 else:
-                    self._suppliers = [s for s in suppliers if s.active]
-                    if not self._suppliers:
-                        errors["base"] = "no_suppliers"
-                    else:
-                        self._pending_supplies = [
-                            _SUPPLY_BY_SLUG[slug] for slug in selected
-                        ]
-                        self._current_supply = 0
-                        self._completed_supplies = []
-                        self._activate_current_supply()
-                        return await self.async_step_supplier()
+                    self._pending_supplies = list(self._selected_supplies)
+                    self._current_supply = 0
+                    self._completed_supplies = []
+                    self._activate_current_supply()
+                    return await self.async_step_supplier()
 
         return self.async_show_form(
             step_id="supplies",
@@ -275,6 +300,88 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
                     probatio.Required(CONF_SUPPLIES, default=defaults): SelectSelector(
                         SelectSelectorConfig(
                             options=list(_SUPPLY_BY_SLUG),
+                            mode=SelectSelectorMode.LIST,
+                            multiple=True,
+                            translation_key="supplies",
+                        )
+                    ),
+                }
+            ),
+            errors=errors,
+            description_placeholders={
+                "postcode": self._postcode,
+                "region": await self._async_region_label(self._gsp_group),
+            },
+        )
+
+    async def _async_load_register(self) -> str | None:
+        """Load the active suppliers; return a form error key on failure."""
+        try:
+            suppliers = await self._client.async_get_suppliers(REGISTER_URL)
+        except TiApiError as err:
+            _LOGGER.warning("Could not read supplier register: %s", err)
+            return "cannot_connect"
+        self._suppliers = [supplier for supplier in suppliers if supplier.active]
+        if not self._suppliers:
+            return "no_suppliers"
+        return None
+
+    async def async_step_change_supplies(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Reconfigure only: choose which kept supplies to re-pick.
+
+        Supplies still ticked but not chosen here keep their stored
+        supplier and tariff; chosen and newly ticked supplies go through
+        the supplier and tariff steps; unticked supplies are removed.
+        """
+        errors: dict[str, str] = {}
+        existing_by_key = {
+            supply_key(supply): supply for supply in self._existing_supplies
+        }
+        changeable = [
+            pair for pair in self._selected_supplies if pair in existing_by_key
+        ]
+        if user_input is not None:
+            ticked = user_input.get(CONF_CHANGE_SUPPLIES) or []
+            changed_pairs = [
+                _SUPPLY_BY_SLUG[slug]
+                for slug in _SUPPLY_BY_SLUG
+                if slug in ticked and _SUPPLY_BY_SLUG[slug] in changeable
+            ]
+            self._changed_supply_keys = list(changed_pairs)
+            self._kept_supplies = [
+                dict(existing_by_key[pair])
+                for pair in self._selected_supplies
+                if pair in existing_by_key and pair not in changed_pairs
+            ]
+            self._removed_supply_keys = [
+                supply_key(supply)
+                for supply in self._existing_supplies
+                if supply_key(supply) not in self._selected_supplies
+            ]
+            self._pending_supplies = [
+                pair
+                for pair in self._selected_supplies
+                if pair not in existing_by_key or pair in changed_pairs
+            ]
+            self._current_supply = 0
+            self._completed_supplies = []
+            if not self._pending_supplies:
+                return await self._async_finish_entry()
+            error = await self._async_load_register()
+            if error is None:
+                self._activate_current_supply()
+                return await self.async_step_supplier()
+            errors["base"] = error
+
+        return self.async_show_form(
+            step_id="change_supplies",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(CONF_CHANGE_SUPPLIES, default=[]): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[_SLUG_BY_SUPPLY[pair] for pair in changeable],
                             mode=SelectSelectorMode.LIST,
                             multiple=True,
                             translation_key="supplies",
@@ -437,21 +544,58 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
             self._current_supply += 1
             self._activate_current_supply()
             return await self.async_step_supplier()
+        return await self._async_finish_entry()
+
+    async def _async_finish_entry(self) -> ConfigFlowResult:
+        """Create or update the entry from kept and newly picked supplies.
+
+        Supplies kept unchanged in reconfigure contribute their stored
+        dicts; added and changed supplies contribute the dicts built from
+        the supplier/tariff picks. The result holds one supply per ticked
+        supply, in ticked order, and nothing else.
+        """
+        picked_by_key = {
+            supply_key(supply): supply for supply in self._completed_supplies
+        }
+        kept_by_key = {
+            supply_key(supply): supply for supply in self._kept_supplies
+        }
+        supplies: list[dict[str, Any]] = []
+        for pair in self._selected_supplies:
+            if pair in picked_by_key:
+                supplies.append(picked_by_key[pair])
+            elif pair in kept_by_key:
+                supplies.append(kept_by_key[pair])
 
         unique_id = _build_unique_id(self._postcode)
         await self.async_set_unique_id(unique_id)
         if self._reconfigure_entry is None:
             self._abort_if_unique_id_configured()
-        else:
-            self._abort_if_unique_id_configured(reload_on_update=False)
+        # When reconfiguring, the entry holding this unique id is the entry
+        # being reconfigured, so the check above would always abort. The
+        # postcode step has already rejected postcodes held by other entries.
 
         data = {
             CONF_POSTCODE: self._postcode,
             CONF_GSP_GROUP: self._gsp_group,
-            CONF_SUPPLIES: self._completed_supplies,
+            CONF_SUPPLIES: supplies,
         }
-        title = entry_title(self._postcode, self._completed_supplies)
+        title = entry_title(self._postcode, supplies)
         if self._reconfigure_entry is not None:
+            # Clear repair issues for supplies being removed or changed.
+            # Removed supplies keep no issue; changed supplies get a fresh
+            # issue from the reloaded coordinator only when the new
+            # supplier/tariff still has a problem; kept supplies keep
+            # whatever issue state they already have.
+            for old_key in [*self._removed_supply_keys, *self._changed_supply_keys]:
+                for issue in ISSUE_TYPES:
+                    async_delete_issue(
+                        self.hass,
+                        DOMAIN,
+                        supply_issue_id(
+                            self._reconfigure_entry.entry_id, old_key, issue
+                        ),
+                    )
             return self.async_update_reload_and_abort(
                 self._reconfigure_entry,
                 unique_id=unique_id,
@@ -463,7 +607,14 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Reconfigure an existing entry."""
+        """Reconfigure an existing entry per supply.
+
+        The supplies step starts ticked with the supplies the entry holds.
+        Ticking a new supply adds it and unticking removes it (at least one
+        must stay ticked). Kept supplies then appear on the change step:
+        ticking one there re-picks its supplier and tariff, leaving it
+        unticked keeps its stored supplier and tariff as they are.
+        """
         entry_id = self.context.get("entry_id")
         if entry_id is None:
             return self.async_abort(reason="unknown")
@@ -474,7 +625,8 @@ class TiTariffsConfigFlow(ConfigFlow, domain=DOMAIN):
         self._postcode = str(entry.data.get(CONF_POSTCODE, ""))
         self._gsp_group = str(entry.data.get(CONF_GSP_GROUP, "_A"))
         self._default_supply_slugs = []
-        for supply in entry_supplies(entry.data):
+        self._existing_supplies = entry_supplies(entry.data)
+        for supply in self._existing_supplies:
             slug = _SLUG_BY_SUPPLY.get(
                 (
                     str(supply.get(CONF_FUEL_TYPE, "")),

@@ -17,9 +17,16 @@
       },
       "supplies": {
         "title": "Supplies",
-        "description": "Tick the supplies this property has ({postcode}, {region} area). At least one must be ticked. You will pick a supplier and tariff for each ticked supply next. Gas export is not offered because it does not exist.",
+        "description": "Tick the supplies this property has ({postcode}, {region} area). At least one must be ticked. You will pick a supplier and tariff for each new or changed supply next. Gas export is not offered because it does not exist.",
         "data": {
           "supplies": "Supplies"
+        }
+      },
+      "change_supplies": {
+        "title": "Change supplies",
+        "description": "Tick any supplies you want to change supplier or tariff for ({postcode}, {region} area). Supplies you do not tick here keep their current supplier and tariff. Newly ticked supplies are picked next.",
+        "data": {
+          "change_supplies": "Supplies to change"
         }
       },
       "supplier": {

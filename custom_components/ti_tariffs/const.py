@@ -62,6 +62,9 @@ CONF_TARIFF_TYPE: Final = "tariff_type"
 #: describe the property, not one supply.
 CONF_SUPPLIES: Final = "supplies"
 
+#: Reconfigure-only field naming the existing supplies to re-pick.
+CONF_CHANGE_SUPPLIES: Final = "change_supplies"
+
 UNIT_GBP_PER_KWH: Final = "GBP/kWh"
 UNIT_GBP_PER_DAY: Final = "GBP/day"
 
@@ -87,6 +90,13 @@ GSP_GROUP_NAMES: Final[dict[str, str]] = {
 ISSUE_TARIFF_WITHDRAWN: Final = "tariff_withdrawn"
 ISSUE_SUPPLIER_UNREACHABLE: Final = "supplier_unreachable"
 ISSUE_REGION_MISMATCH: Final = "region_mismatch"
+
+#: Every repair-issue type the coordinator can raise, one at a time per supply.
+ISSUE_TYPES: Final = (
+    ISSUE_TARIFF_WITHDRAWN,
+    ISSUE_SUPPLIER_UNREACHABLE,
+    ISSUE_REGION_MISMATCH,
+)
 
 
 def fuel_name(fuel_type: str) -> str:
@@ -130,6 +140,15 @@ def supply_slug(key: SupplyKey) -> str:
 def supply_label(key: SupplyKey) -> str:
     """Return the display label for one supply, for example Electricity import."""
     return f"{fuel_name(key[0])} {_flow_word(key[1])}"
+
+
+def supply_issue_id(entry_id: str, key: SupplyKey, issue: str) -> str:
+    """Return the repair-issue id for one supply and issue type.
+
+    The supply slug is part of the id, so the issue registry shows which
+    supply (fuel and flow) a problem belongs to.
+    """
+    return f"{entry_id}_{supply_slug(key)}_{issue}"
 
 
 def supply_unique_id(entry_id: str, key: SupplyKey, role: str) -> str:

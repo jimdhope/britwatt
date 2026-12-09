@@ -42,6 +42,7 @@ from .const import (
     ISSUE_REGION_MISMATCH,
     ISSUE_SUPPLIER_UNREACHABLE,
     ISSUE_TARIFF_WITHDRAWN,
+    ISSUE_TYPES,
     SupplyKey,
     TARIFF_TYPE_DYNAMIC,
     TARIFF_TYPE_STATIC,
@@ -49,9 +50,9 @@ from .const import (
     UPDATE_INTERVAL_STATIC,
     entry_supplies,
     entry_title,
+    supply_issue_id,
     supply_key,
     supply_label,
-    supply_slug,
 )
 
 if TYPE_CHECKING:
@@ -142,7 +143,7 @@ class TiTariffCoordinator(DataUpdateCoordinator[dict[SupplyKey, Tariff]]):
         return key in self._available_supplies and self.data is not None and key in self.data
 
     def _issue_id(self, key: SupplyKey, issue: str) -> str:
-        return f"{self.config_entry.entry_id}_{supply_slug(key)}_{issue}"
+        return supply_issue_id(self.config_entry.entry_id, key, issue)
 
     def _clear_issue(self, key: SupplyKey, issue: str) -> None:
         async_delete_issue(self.hass, DOMAIN, self._issue_id(key, issue))
@@ -155,6 +156,11 @@ class TiTariffCoordinator(DataUpdateCoordinator[dict[SupplyKey, Tariff]]):
         translation_key: str,
         placeholders: dict[str, str],
     ) -> None:
+        # One open issue per supply: raising one type clears the others, so
+        # a supply whose failure changes kind does not leave a stale issue.
+        for other in ISSUE_TYPES:
+            if other != issue:
+                self._clear_issue(key, other)
         async_create_issue(
             self.hass,
             DOMAIN,
