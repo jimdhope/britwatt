@@ -1,6 +1,6 @@
-# HACS default store submission — prepared, not submitted
+# HACS default store submission — submitted
 
-Status: prepared alongside the 0.1.0 release. **Do not merge this note into a submission without Jim's approval** — submitting to `hacs/default` is Jim's decision.
+Status: submitted 10 December 2026 — https://github.com/hacs/default/pull/16127 (PR #16127). Awaiting review in `hacs/default`; not merged.
 
 ## The change
 
