@@ -1,6 +1,8 @@
 # HACS default store submission — submitted
 
-Status: submitted 10 December 2026 — https://github.com/hacs/default/pull/16127 (PR #16127). Awaiting review in `hacs/default`; not merged.
+Status: resubmitted 11 December 2026 — https://github.com/hacs/default/pull/16174 (PR #16174). Awaiting review in `hacs/default`; not merged.
+
+First submission [PR #16127](https://github.com/hacs/default/pull/16127) (opened 10 December 2026) was closed by hacs-bot on 11 December 2026 because the PR description had only 1 of the 3 required repository links. The resubmission includes all three links.
 
 ## The change
 
