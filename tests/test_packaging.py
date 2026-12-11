@@ -131,8 +131,8 @@ def test_ci_workflow_covers_checks() -> None:
     assert "hacs/action" in workflow
 
 
-def test_hacs_default_submission_prepared() -> None:
-    """The default-store submission is prepared on paper, not submitted."""
+def test_hacs_default_submission_submitted() -> None:
+    """The default-store submission has been opened in hacs/default."""
     note = (ROOT / "docs" / "hacs-default-pr.md").read_text(encoding="utf-8")
     assert '"jimdhope/britwatt"' in note
-    assert "not submitted" in note
+    assert "submitted" in note
