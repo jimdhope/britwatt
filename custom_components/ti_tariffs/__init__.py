@@ -20,7 +20,7 @@ from .const import (
 )
 from .coordinator import TiTariffCoordinator
 
-PLATFORMS: Final = [Platform.SENSOR]
+PLATFORMS: Final = [Platform.EVENT, Platform.SENSOR]
 
 CONFIG_SCHEMA: Final = cv.config_entry_only_config_schema(DOMAIN)
 

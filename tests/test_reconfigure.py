@@ -113,11 +113,24 @@ def _entity_id(hass: HomeAssistant, entry: MockConfigEntry, suffix: str) -> str:
 
 
 def _entry_entity_count(hass: HomeAssistant, entry: MockConfigEntry) -> int:
-    """Return how many registry entities belong to one config entry."""
+    """Return how many registry sensors belong to one config entry.
+
+    Static supplies also get one price-change event entity each; those are
+    counted separately by _entry_event_count.
+    """
     return sum(
         1
         for item in er.async_get(hass).entities.values()
-        if item.config_entry_id == entry.entry_id
+        if item.config_entry_id == entry.entry_id and item.domain == "sensor"
+    )
+
+
+def _entry_event_count(hass: HomeAssistant, entry: MockConfigEntry) -> int:
+    """Return how many price-change event entities belong to one entry."""
+    return sum(
+        1
+        for item in er.async_get(hass).entities.values()
+        if item.config_entry_id == entry.entry_id and item.domain == "event"
     )
 
 
@@ -226,6 +239,8 @@ async def test_add_supply_to_migrated_entry_via_reconfigure(
         "sensor.nr1_1aa_sample_supplier_bgas_gas_unit_rate"
     )
     assert _entry_entity_count(hass, entry) == 4
+    # Both supplies are static, so each has a price-change event entity.
+    assert _entry_event_count(hass, entry) == 2
     gas_state = hass.states.get("sensor.nr1_1aa_sample_supplier_bgas_gas_unit_rate")
     assert gas_state is not None
     assert float(gas_state.state) == pytest.approx(0.0699195, abs=5e-6)
@@ -304,6 +319,8 @@ async def test_remove_supply_removes_entities_interval_and_issue(
     # Remaining supply keeps its entity id.
     assert _entity_id(hass, entry, "gas_import_unit_rate") == gas_entity_id
     assert _entry_entity_count(hass, entry) == 2
+    # The static gas supply keeps its price-change event entity.
+    assert _entry_event_count(hass, entry) == 1
 
 
 async def test_change_supply_supplier_and_tariff_keeps_entity_ids(

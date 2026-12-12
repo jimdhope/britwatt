@@ -189,6 +189,38 @@
       "current_window_end_gas": {
         "name": "Gas current window end"
       }
+    },
+    "event": {
+      "price_change_electricity": {
+        "name": "Electricity price change",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "prices_changed": "Prices changed"
+            }
+          }
+        }
+      },
+      "price_change_gas": {
+        "name": "Gas price change",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "prices_changed": "Prices changed"
+            }
+          }
+        }
+      },
+      "export_price_change_electricity": {
+        "name": "Electricity export price change",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "prices_changed": "Prices changed"
+            }
+          }
+        }
+      }
     }
   }
 }
