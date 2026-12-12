@@ -55,6 +55,17 @@
       "current_window_end_gas": {
         "default": "mdi:timer-outline"
       }
+    },
+    "event": {
+      "price_change_electricity": {
+        "default": "mdi:cash-sync"
+      },
+      "price_change_gas": {
+        "default": "mdi:cash-sync"
+      },
+      "export_price_change_electricity": {
+        "default": "mdi:cash-sync"
+      }
     }
   }
 }

@@ -67,8 +67,9 @@ Prices come from the supplier in **ex-VAT** form and the integration applies VAT
 | **Electricity next window price** / **Gas next window price** (and **Electricity export next window price**) | `GBP/kWh` | dynamic only | The price of the next published half-hour window. |
 | **Electricity cheapest window today** / **Gas cheapest window today** (and **Electricity export cheapest window today**) | `GBP/kWh` | dynamic only | The lowest priced window published for today (local date). |
 | **Electricity current window end** / **Gas current window end** (and **Electricity export current window end**) | timestamp | dynamic only | When the current window ends, so an automation can stop or start equipment precisely. |
+| **Electricity price change** / **Gas price change** / **Electricity export price change** | event | static only | Fires a `prices_changed` event when the supplier publishes new prices for the tariff: a new unit price, standing charge or rate condition. The event carries the old and new unit rate and standing charge, including VAT. |
 
-For example, a property with gas and electricity import on static tariffs gets four entities: **Electricity unit rate**, **Electricity standing charge**, **Gas unit rate** and **Gas standing charge**. Gas and electricity can come from different suppliers, and even from tariffs with the same name — the fuel-labelled names (and the underlying unique IDs) keep them distinct.
+For example, a property with gas and electricity import on static tariffs gets six entities: **Electricity unit rate**, **Electricity standing charge**, **Electricity price change**, **Gas unit rate**, **Gas standing charge** and **Gas price change**. Gas and electricity can come from different suppliers, and even from tariffs with the same name — the fuel-labelled names (and the underlying unique IDs) keep them distinct.
 
 Rate sensors update at static time-of-use boundaries and at dynamic window boundaries even between polls, so a 30-minute window changes on time.
 
@@ -92,7 +93,9 @@ The **Electricity cheapest window today** sensor (or **Gas cheapest window today
 This integration provides **no actions (services), conditions or triggers of
 its own**. Tariff data is exposed as ordinary entities, so you use the standard
 Home Assistant state, numeric-state, time and template triggers and conditions
-with them. The examples below show the pattern.
+with them. The examples below show the pattern. For a static tariff, the
+price-change event entity is the way to react when the supplier changes its
+prices (example 3).
 
 ### Supported devices
 
@@ -317,6 +320,34 @@ action:
 For gas, use the **Gas unit rate** sensor instead. For export, use `sensor.<your_device>_electricity_export_unit_rate` and trigger `above` your
 chosen price instead.
 
+### 3. Get told when your supplier changes its prices
+
+Works for static tariffs. The price-change event entity's state is the time
+of the last change, so a state trigger fires once per change; the old and
+new prices are attributes of the event.
+
+```yaml
+alias: Tariff prices changed
+description: Tell me when the supplier changes my electricity prices
+mode: queued
+trigger:
+  - platform: state
+    entity_id: event.<your_device>_electricity_price_change
+    not_from: unavailable
+action:
+  - service: notify.mobile_app_phone
+    data:
+      title: Electricity prices changed
+      message: >-
+        Unit rate {{ trigger.to_state.attributes.previous_unit_rate }} →
+        {{ trigger.to_state.attributes.unit_rate }} GBP/kWh, standing charge
+        {{ trigger.to_state.attributes.previous_standing_charge }} →
+        {{ trigger.to_state.attributes.standing_charge }} GBP/day.
+```
+
+The event compares each fetch with the previous successful one, so the first
+fetch after Home Assistant starts never fires it.
+
 ### Blueprint
 
 The cheapest-window routine ships as a Home Assistant blueprint. Import it
@@ -364,6 +395,7 @@ The blueprint automates Example 1 above. The blueprint file lives at
 - **Gas has no LDZ in the dummy data.** Real gas prices vary by Local Distribution Zone. The dummy gas API carries `gsp_group_id` instead, so gas currently uses the same provisional supply-area mapping as electricity. Treat gas region mapping as provisional until real data clarifies the LDZ.
 - **Dynamic windows come from the day's published data.** At the end of the published windows the dynamic sensors are unknown until the supplier publishes the next day. There is no forecasting.
 - **Block tariffs are simplified.** The cheapest applicable band is used as the current price; the integration does not track consumption across bands.
+- **Price changes while Home Assistant is off are not reported.** The price-change event compares each fetch with the previous one held in memory, so a change published while Home Assistant was stopped shows up in the price sensors but does not fire the event.
 - **Prices are prices, not costs.** There are no cumulative cost sensors and no standing-charge accrual. Use the Energy Dashboard or your own templates.
 - **Prepayment is a payment method, not a price shape.** Prepayment tariffs are listed and labelled, but there are no prepayment-specific features.
 - **One supplier and tariff per supply.** Each ticked supply has its own supplier and tariff; changing any of them uses Reconfigure. It does not automatically follow a supplier's best tariff.

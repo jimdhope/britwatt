@@ -3,6 +3,12 @@
 All notable user-visible changes to BritWatt, the Tariff Interoperability
 (TI) integration.
 
+## Unreleased
+
+### Added
+
+- A price-change event entity for each supply on a static tariff: **Electricity price change**, **Gas price change** and **Electricity export price change**. It fires a `prices_changed` event when the supplier publishes new prices for the tariff (a new unit price, standing charge or rate condition), carrying the old and new unit rate and standing charge including VAT. Use it to get told when your supplier changes its prices; see example 3 in the README. Dynamic tariffs get no price-change entity, because their window prices change every day by design.
+
 ## 0.2.0 — 9 Dec 2026
 
 ### Changed

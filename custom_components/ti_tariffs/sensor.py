@@ -76,6 +76,7 @@ async def async_setup_entry(
         orphaned = (
             registry_entry.config_entry_id == entry.entry_id
             and registry_entry.platform == DOMAIN
+            and registry_entry.domain == "sensor"
             and registry_entry.unique_id not in expected_unique_ids
         )
         if orphaned:

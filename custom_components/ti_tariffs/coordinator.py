@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -67,6 +68,41 @@ class _SupplyFailure(Exception):
     """One supply could not be fetched or used in this refresh."""
 
 
+#: What a tariff charges: the standing charge and every rate's price and
+#: conditions. Window start/end times are left out, so a tariff whose
+#: published rates only move forward in time does not count as changed.
+PriceSignature = tuple[Any, ...]
+
+
+def price_signature(tariff: Tariff) -> PriceSignature:
+    """Return the parts of a tariff that decide what the household pays."""
+    return (
+        tariff.tariff_id,
+        tariff.standing_charge,
+        tuple(
+            (
+                rate.type_of_use,
+                rate.unit_price,
+                rate.days,
+                rate.time_from,
+                rate.time_to,
+                rate.min_kwh,
+                rate.max_kwh,
+            )
+            for rate in tariff.rates
+        ),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class PriceChange:
+    """One detected change in a static tariff's prices."""
+
+    serial: int
+    previous: Tariff
+    current: Tariff
+
+
 class TiTariffCoordinator(DataUpdateCoordinator[dict[SupplyKey, Tariff]]):
     """Poll every supply held by one property entry.
 
@@ -103,6 +139,13 @@ class TiTariffCoordinator(DataUpdateCoordinator[dict[SupplyKey, Tariff]]):
         )
         self._available_supplies: set[SupplyKey] = set()
         self._failed_supplies: set[SupplyKey] = set()
+        # Last fetched tariff per static supply, kept across failed fetches,
+        # and the most recent price change seen for each supply. Held in
+        # memory only, so a change that lands while Home Assistant is down
+        # is not reported (see docs/decisions.md).
+        self._last_static: dict[SupplyKey, Tariff] = {}
+        self._price_changes: dict[SupplyKey, PriceChange] = {}
+        self._change_serial = 0
         postcode = str(config_entry.data.get(CONF_POSTCODE, ""))
         super().__init__(
             hass,
@@ -137,6 +180,34 @@ class TiTariffCoordinator(DataUpdateCoordinator[dict[SupplyKey, Tariff]]):
         """Return the fetched tariff for one supply, or None when unavailable."""
         available = key in self._available_supplies and self.data is not None
         return self.data.get(key) if available else None
+
+    def price_change_for(self, key: SupplyKey) -> PriceChange | None:
+        """Return the most recent price change seen for one supply, if any."""
+        return self._price_changes.get(key)
+
+    def _note_price_change(self, key: SupplyKey, tariff: Tariff) -> None:
+        """Record a change when a static tariff's prices differ from last time.
+
+        Dynamic tariffs publish new window prices every day by design, so
+        only static tariffs are compared. The first fetch after setup has
+        nothing to compare against and never counts as a change.
+        """
+        if tariff.tariff_type != TARIFF_TYPE_STATIC:
+            self._last_static.pop(key, None)
+            return
+        previous = self._last_static.get(key)
+        self._last_static[key] = tariff
+        if previous is None or price_signature(previous) == price_signature(tariff):
+            return
+        self._change_serial += 1
+        self._price_changes[key] = PriceChange(
+            serial=self._change_serial, previous=previous, current=tariff
+        )
+        _LOGGER.info(
+            "Supply %s (%s) prices changed",
+            supply_label(key),
+            tariff.tariff_id,
+        )
 
     def is_supply_available(self, key: SupplyKey) -> bool:
         """Return True when the most recent fetch for one supply succeeded."""
@@ -289,6 +360,7 @@ class TiTariffCoordinator(DataUpdateCoordinator[dict[SupplyKey, Tariff]]):
             else:
                 results[key] = tariff
                 self._mark_supply_recovered(key, supply)
+                self._note_price_change(key, tariff)
         if failures and not results:
             raise UpdateFailed("; ".join(failures))
         return results
