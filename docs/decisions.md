@@ -150,3 +150,13 @@ Changing supplier or tariff, and adding or removing a supply, happens through re
 ## Backwards compatibility for 0.1.x entries
 
 Version 0.1.x entries stored one supply as flat keys at entry level (config-entry version 1). `async_migrate_entry` converts them to version 2, moving the per-supply keys into a one-item `supplies` list while postcode and supply area stay at entry level. Loading is also normalised by `entry_supplies()` in `const.py`, which reads the flat shape as a one-item supplies list, so an entry that has not been migrated still sets up (the coordinator and reconfigure both load supplies through it). A migrated entry keeps working as a single-supply entry and can gain further supplies through reconfigure. Entity names pick up their fuel labels from the translations on upgrade; unique IDs changed to include fuel and flow, so entities are recreated and the Energy Dashboard price entity may need re-selecting.
+
+## Price-change events for static tariffs (12 Dec 2026)
+
+Each supply on a static tariff gets an event entity that fires `prices_changed` when the tariff's prices differ from the previous successful fetch. "Prices" means the standing charge and, for every rate, its price and conditions (type of use, days, times, kWh bands); window start and end times are left out, so rates that only move forward in time do not count. A change in `last_modified` alone is not a price change.
+
+- **Static only.** Dynamic tariffs publish new window prices every day by design, so an event there would fire on every publication and tell the user nothing.
+- **Compared in memory.** The coordinator keeps the last good tariff per static supply, across failed fetches, and the first fetch after setup has nothing to compare with. A change published while Home Assistant is stopped is therefore not reported. Persisting the previous prices would close that gap but adds storage for a rare case; it is listed under *Known limitations* instead.
+- **No replay on reload.** Each detected change has a serial number, and an event entity only fires for changes newer than the one it saw when it was created.
+- **An event entity, not a bus event.** It shows in the UI and history, works with the ordinary state trigger, and carries the old and new prices (including VAT) as event attributes.
+- **Each platform cleans up its own orphans.** The sensor platform's orphan clean-up is limited to sensors, and the event platform removes its own entities for supplies that were removed or changed to a dynamic tariff.

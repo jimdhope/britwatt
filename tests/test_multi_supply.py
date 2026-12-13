@@ -160,8 +160,11 @@ async def test_mixed_static_gas_and_dynamic_electricity(hass: HomeAssistant, aio
         assert er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_gas_import_{suffix}") is None
     _registry_entry(hass, entry, "gas_import_unit_rate")
     _registry_entry(hass, entry, "gas_import_standing_charge")
-    count = sum(1 for item in er.async_get(hass).entities.values() if item.config_entry_id == entry.entry_id)
+    count = sum(1 for item in er.async_get(hass).entities.values() if item.config_entry_id == entry.entry_id and item.domain == "sensor")
     assert count == 8
+    # Only the static gas supply gets a price-change event entity.
+    assert er.async_get(hass).async_get_entity_id("event", DOMAIN, f"{entry.entry_id}_gas_import_price_change") is not None
+    assert er.async_get(hass).async_get_entity_id("event", DOMAIN, f"{entry.entry_id}_electricity_import_price_change") is None
 
     dynamic_unit = hass.states.get("sensor.nr1_1aa_sample_supplier_bgas_electricity_unit_rate")
     gas_unit = hass.states.get("sensor.nr1_1aa_sample_supplier_bgas_gas_unit_rate")
