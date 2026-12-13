@@ -28,9 +28,7 @@ RECCo TI Supplier Register, and each supplier publishes its tariffs through
 the same standard API. There is no per-supplier integration, no account and no
 API key.
 
-> **Status.** Version 0.1.1, published as a public GitHub repository; the one-entry-per-property redesign described below is unreleased. Add
-> it in HACS as a custom repository (see *Installation*); it is not in the
-> HACS default store yet.
+> **Status.** Published as a public GitHub repository; add it in HACS as a custom repository (see *Installation*). Submitted to the HACS default store and awaiting review.
 
 ---
 
@@ -467,3 +465,9 @@ Built to the Home Assistant Gold quality scale rules — see [`docs/quality-scal
 
 Development setup, tests and repository layout for contributors are in
 [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Contributors
+
+BritWatt is built in the open, and contributions are welcome (see [CONTRIBUTING.md](CONTRIBUTING.md)). Thanks to:
+
+- [@Thenewmanator15](https://github.com/Thenewmanator15) — the price-change event entity for static tariffs, so you can be told when your supplier changes its prices.
